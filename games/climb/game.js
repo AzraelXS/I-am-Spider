@@ -543,8 +543,9 @@ YS.loop(dt => {
   const fanItems = S.fanItems(fan), cookerItems = S.cookerItems(match.cooker, match.t), flyItems = flies.parts(g, match.t);
   S.occlude([sp, ...crewSp.map(o => o.c)]);
   const movers = [...parts, ...crewParts.flat(), ...fanItems, ...cookerItems, ...flyItems];
-  const mapped = S.sun(driven.sp.p, movers, fan); S.view(cam, movers); // the light, shadows and nooks, before the frame
+  const mapped = S.sun(driven.sp.p, movers, fan, { cam }); S.view(cam, movers); // the light, shadows and nooks, before the frame
   g.begin(cam);
+  S.glaze(cam);
   S.room(cam);
   g.drawAll(fanItems);
   g.drawAll(cookerItems);

@@ -5,11 +5,13 @@
 //   S.shape(solid) -> draw items         S.scenery: the still place, item by item      S.room(cam): draws it (glued, nearest first)
 //   S.silk(a, b, r, glow, web)  S.lineOf(climber, web)  S.disc(p, n, r, colour, alpha, e)
 //   S.sun(focus, movers, opt)   the shadows: call before g.begin each frame (focus: where the sharp ones go);
+//                              (opt.cam: leaves out the shadows this camera can't see)
 //                              false: the player picked simple shadows (picture.js), so draw S.shadows too
 //   S.shadows(climber)          simple shadows under a spider, see-through, for when S.sun says false (no shadow maps)
 //   S.lit(parts, climber)       S.drawSpider(parts, alpha)   S.spiderOf(climber, {look, squint, eat})
 //   S.glass(fan)                the lamp's glass bowl, see-through: draw it last
 //   S.clear()                   what is clear (acrylic, tank.js), see-through: after the spiders
+//   S.glaze(cam)                before S.room, only when S.mirror will follow: nothing behind a mirror is lit for nothing
 //   S.mirror(cam, draw)         the place's mirrors, if it has any: after all that is solid. draw(): the rest of what is in it
 //   S.strands(), S.fan(fan)     the match's web strands and the fan's moving parts
 //   S.cooker(cooker, t), S.hobGlow(cooker)   the hob's rings (glowing while on), its switch, and crisped flies' smoke
@@ -58,9 +60,10 @@
     S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
     // what is clear, over all that is solid (see-through)
     const clearLumps = g.batch(KIT.decor.filter(s => s.o && s.o.clear).flatMap(S.shape), 150);
-    S.clear = () => { if (clearLumps.length) g.blended(() => g.drawAll(clearLumps)); };
+    S.clear = () => { for (const it of clearLumps) (it[3].alpha < 0.2 ? g.sheer : g.blended)(() => g.draw(...it)); }; // (the panes in cheap light; their bright rims show what shades them)
     // the bedroom's and the bathroom's mirrors: draw(): what else than the room is in it (the spiders, the flies, their silk). With simple shadows
     // (a slow device), a plain bright pane
+    S.glaze = cam => { if (YS.picture.shadows !== 'simple') for (const M of KIT.mirrors || []) g.glaze(M, cam); };
     S.mirror = (cam, draw) => {
       if (YS.picture.shadows === 'simple') return;
       for (const M of KIT.mirrors || []) if (g.mirror(M, cam, eye => { S.room({ eye }); draw(); S.clear(); })) g.blended(() => g.draw(g.M.pane, model(M.x, M.y, M.n, add(M.c, mul(M.n, 0.02))), [0.75, 0.85, 0.95], { alpha: 0.05, e: 0.5 })); // (its glass)
@@ -167,6 +170,10 @@
     // and one each for some rooms (dim: no sun gets in there): drawn there in the kitchen lamp's stead (g.roomLight)
     const OWN = (KIT.roomLamps || []).map(l => ({ ...l, map: null })), light = OWN.length && g.rooms && rooms.map((r, i) => ({ lamp: null, sun: !r.dim, own: OWN.find(l => l.room === i) }));
     const byRoom = () => { g.roomLight = light || null; if (light) for (const r of light) r.lamp = r.own || g.lamp; };
+    // where each light falls: a lamp's in its own room and those a doorway away (gfx.js: walled); a room's own nowhere else
+    const falls = p => { const home = YS.roomOf(KIT.air, p); return { home, lights: rooms.map((_, i) => i).filter(i => i === home || (KIT.air.doors || []).some(d => d.rooms.includes(i) && d.rooms.includes(home))) }; };
+    const FALLS = { lamp: KIT.bulb && falls(KIT.bulb), lantern: LANTERN && falls(LANTERN.p), own: OWN.map(l => ({ home: l.room, lights: [l.room] })) }, SUNNY = rooms.map((_, i) => i).filter(i => !dark[i]);
+    let turn = 0;
     g.fill = 0.55;
     // spiders sit on what they stand on: their bodies (each capsule's two ends, as balls) shut out the sky's light
     // near them. climbers: every spider in the room
@@ -185,13 +192,29 @@
       if (!sun.own) sun.own = OWN.map(() => g.shadowMap(opt.lamp ? opt.lamp / 2 : 1024));
       LAMP.map = sun.lamp; steady(sun.lamp2); OWN.forEach((l, i) => { l.map = sun.own[i]; });
       // (the still things' shadows are kept from frame to frame: gfx.js, keeping a map)
-      if (sun.wide) sun.wide.render(movers, ROOM, stillLumps, true);
+      // opt.cam: only what the camera can see matters, there or in a mirror. A map whose light falls in none of the rooms in sight
+      // waits, as it was, until one is (each touch of a map is dear on a phone, however little is drawn in it), and what moves out of sight
+      // is left out of the others, unless it is in the lamp's own room, where its shadow could come out through a doorway
+      const see = opt.cam && g.rooms ? g.roomsSeen(opt.cam, KIT.mirrors) : null;
+      // and those far from the spider take turns, one a frame: a fly's shadow a room away may be a frame or two late
+      const at = see && YS.roomOf(KIT.air, focus), late = []; turn++;
+      const wanted = (map, lights, far) => { if (!see || !map.VP) return true; if (!lights.some(i => see[i])) return false; if (!far) return true; late.push(map); return false; };
+      const FAR = 260, away = (l, home) => home !== at && len(sub(l.p, focus)) > FAR;
+      const casting = home => !see || see.every(Boolean) ? movers : movers.filter(([mesh, m]) => {
+        const c = mesh.c, at = k => m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k], x = at(0), z = at(2), near = 25; let known = false; // (near: what is by a doorway is in both rooms)
+        for (let i = 0; i < see.length; i++) { const C = g.rooms.cells[i]; if (x > C.min[0] - near && x < C.max[0] + near && z > C.min[2] - near && z < C.max[2] + near) { if (see[i] || i === home) return true; known = true; } }
+        return !known;
+      });
+      const spot = (map, l, { home, lights }) => { const go = () => map.renderSpot(casting(home), l, stillLumps); if (wanted(map, lights, away(l, home))) go(); else map.go = go; };
+      const day = () => sun.wide.render(movers, ROOM, stillLumps, true);
+      if (sun.wide) { if (wanted(sun.wide, SUNNY, dark[at])) day(); else sun.wide.go = day; }
       // the fine one only where the sun gets to: in the shade the wide one says all there is to say
       if (sun.fine && !sunny(focus) || sun.fine && sun.wide && sun.wide.shades(focus, 22)) sun.fine.VP = null;
       else if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(movers, { c, r: 15, d: ROOM.d }, stillLumps); }
-      if (lit && LAMP.map) LAMP.map.renderSpot(movers, { p: LAMP.p, half: 1.15, far: 300 }, stillLumps);
-      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(movers, LANTERN, stillLumps);
-      for (const l of OWN) if (l.map) l.map.renderSpot(movers, l, stillLumps);
+      if (lit && LAMP.map) spot(LAMP.map, { p: LAMP.p, half: 1.15, far: 300 }, FALLS.lamp);
+      if (LANTERN && LANTERN.map) spot(LANTERN.map, LANTERN, FALLS.lantern);
+      OWN.forEach((l, i) => { if (l.map) spot(l.map, l, FALLS.own[i]); });
+      if (late.length) late[turn % late.length].go();
       return true;
     };
     // simple shadows (the engine's only know the floor; these sit on whatever the spider is on): a dark disc under its

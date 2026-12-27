@@ -255,6 +255,9 @@ exactly the game a person does:
   shadowed spotlight while `fan.light` is on; `place.lantern` is a second one, always lit (the living room's; no switch,
   and robots don't sense it as a light); `place.roomLamps` are one each for rooms of their own (the bedroom's LED, the bathroom's globe: always lit; `dim: true` on such a room: no sun). `S.occlude(climbers)` (each frame, every spider in the room) makes
   their bodies shut out the sky's soft light near them, so a spider out of the sun still sits on its surface.
+  `S.sun`'s `opt.cam` leaves out shadows that camera can't see, not even in a mirror (`g.roomsSeen`), and those of a room far from the spider take turns,
+  one map a frame: touching a map is dear on a phone. `S.glaze(cam)`, before `S.room`, keeps what is behind a mirror from being lit for nothing;
+  `S.mirror` must follow. Clear panes are drawn with `g.sheer`: lit, but nothing looked up to shade them.
   `S.view(cam, movers)` (after `cam.update`) gives everything else its nooks: screen-space occlusion. Casters: the still kitchen plus `movers` (spiders, flies,
   `S.fanItems(fan)`, `S.cookerItems(cooker, t)`).
 - **senses.js** `YS.SpiderSenses(match, driver, {noise})`: what one spider can tell, the way a jumping spider can:
