@@ -2,7 +2,7 @@
 // clips (games/brains). Only drawing: nothing here moves anything.
 //   const S = YS.ClimbScene(g, match)    g: YS.Gfx, match: match.js's (its place is what's drawn). The fan and the cooker
 //                                        may be null everywhere below: a place without them
-//   S.shape(solid) -> draw items         S.scenery: the still kitchen, made once
+//   S.shape(solid) -> draw items         S.scenery: the still place, item by item      S.room(cam): draws it (glued, nearest first)
 //   S.silk(a, b, r, glow, web)  S.lineOf(climber, web)  S.disc(p, n, r, colour, alpha, e)
 //   S.sun(focus, movers, opt)   the shadows: call before g.begin each frame (focus: where the sharp ones go);
 //                              false: the player picked simple shadows (picture.js), so draw S.shadows too
@@ -46,7 +46,10 @@
     const holed = s => (KIT.windows || []).reduce((list, W) => list.flatMap(cutBy(W)), [s]);
     const still = [...KIT.solids.filter(s => !moves(s)).flatMap(s => s.o && s.o.e >= 0.25 && s.type === 'box' ? holed(s) : [s]), ...KIT.decor].flatMap(S.shape);
     // both glued into a few lumps for the shadow maps and the nooks (gfx.js g.merge): hundreds fewer draws a frame
-    const LUMP = 60, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
+    const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
+    const roomLumps = g.batch(S.scenery, 150);
+    S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
+    g.wall = KIT.wall || null;
     S.fanItems = fan => fan ? fan.shapes().flatMap(S.shape) : [];
     S.fan = fan => g.drawAll(S.fanItems(fan));
     // the lamp's glass bowl, over everything else: only the sides that face the camera, so it is one even pane, and a
@@ -160,11 +163,13 @@
       if (!sun.tried) { sun.tried = true; sun.wide = g.shadowMap(opt.wide || KIT.sunMap || 2048); sun.fine = g.shadowMap(opt.fine || 2048); sun.lamp = g.shadowMap(opt.lamp || 2048); }
       if (LANTERN && !sun.lamp2) sun.lamp2 = g.shadowMap(opt.lamp || 2048);
       LAMP.map = sun.lamp; steady(sun.lamp2);
-      const all = stillLumps.concat(movers);
-      if (sun.wide) sun.wide.render(all, ROOM);
-      if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(all, { c, r: 15, d: ROOM.d }); }
-      if (lit && LAMP.map) LAMP.map.renderSpot(all, { p: LAMP.p, half: 1.15, far: 300 });
-      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(all, LANTERN);
+      // (the still things' shadows are kept from frame to frame: gfx.js, keeping a map)
+      if (sun.wide) sun.wide.render(movers, ROOM, stillLumps, true);
+      // the fine one only where the sun gets to: in the shade the wide one says all there is to say
+      if (sun.fine && sun.wide && sun.wide.shades(focus, 22)) sun.fine.VP = null;
+      else if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(movers, { c, r: 15, d: ROOM.d }, stillLumps); }
+      if (lit && LAMP.map) LAMP.map.renderSpot(movers, { p: LAMP.p, half: 1.15, far: 300 }, stillLumps);
+      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(movers, LANTERN, stillLumps);
       return true;
     };
     // simple shadows (the engine's only know the floor; these sit on whatever the spider is on): a dark disc under its

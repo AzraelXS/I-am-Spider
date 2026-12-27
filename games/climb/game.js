@@ -505,7 +505,7 @@ YS.loop(dt => {
   const movers = [...parts, ...crewParts.flat(), ...fanItems, ...cookerItems, ...flyItems];
   const mapped = S.sun(driven.sp.p, movers, fan); S.view(cam, movers); // the light, shadows and nooks, before the frame
   g.begin(cam);
-  g.drawAll(S.scenery);
+  S.room(cam);
   g.drawAll(fanItems);
   g.drawAll(cookerItems);
   if (!mapped) g.blended(() => { S.shadows(sp); for (const o of crewSp) S.shadows(o.c); });

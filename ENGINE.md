@@ -16,7 +16,7 @@ engine/              shared code, stitched into every game in the order listed i
   spider.js          YS.Spider: the creature (poses, gait, tone/stun, self-righting, wander, vision + obstacle avoidance, climbing, goTo, lookAt, launch)
   web.js             YS.Web: springy polar net pinned at the rim; anything landing on it sinks in and bounces
   prop.js            YS.Prop: small rigid objects (snacks...) to grab, throw, carry kinematically, hide
-  gfx.js             YS.Gfx: raw WebGL1 renderer, generated meshes, paint finishes + env cube map, palette, planar shadows, shadow maps, frustum culling, g.merge (still scenery glued together for the depth passes), decor rocks
+  gfx.js             YS.Gfx: raw WebGL1 renderer, generated meshes, paint finishes + env cube map, palette, planar shadows, shadow maps, frustum culling, g.merge (still scenery glued together for the depth passes), g.batch (the same for the picture), g.wall, decor rocks
   spiderView.js      YS.spiderShape (the jumping-spider body: boxy carapace stations, face, eyes, mouth, abdomen) and
                      YS.spiderMeshes (its lofted meshes); YS.spiderParts: the plain robot look (replaced by look.js below)
   camera.js          YS.Camera: smoothed follow rig, shake, project/ray/planePoint; YS.orbit helper
@@ -509,7 +509,7 @@ in `g.sun = {fine, wide}` and `g.begin` hands them to the shader: inside `fine` 
 blend between. `g.fill` (0..1): how much of the main light still reaches what those maps shade. A lamp:
 `g.lamp = {p, c, reach, cone: [full, edge], map}`, a spotlight pointing straight down (cone angles in radians from
 straight down, `c` its colour, fading with distance past `reach`), shadowed by `map.renderSpot(items, {p, half, far})`
-(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
+(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. **Kept maps**: give `m.render(movers, box, still)` / `m.renderSpot(movers, lamp, still)` the still things on their own (the same list every frame) and the map is drawn whole only when its light moves, then just the patches where something moved; `m.shades(p, r)` says whether the still things shade a ball at `p` altogether. **Rooms**: `g.wall` (a place's `wall`) is a wall across x with a doorway: what lies past it and isn't in sight through the doorway isn't drawn, and a lamp's light doesn't go through it. One wall for now. Draw a still scene with `g.drawAll(g.nearFirst(g.batch(items, cell), cam.eye))`: glued by finish and place, nearest first (`S.room(cam)`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
 darken the ambient and sky light (not the sun's or lamp's, which have their maps) near them, `g.aoK` how much.
 Screen-space occlusion (every nook, anything on screen): set `g.ssao.k` (how dark, 0 off), then each frame
 `g.viewDepth(items, cam)` after `cam.update` and before `g.begin`: it draws the view's distances at half size (a third on dense screens, such as an iPad's), works

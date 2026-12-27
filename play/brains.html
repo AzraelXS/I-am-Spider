@@ -892,8 +892,8 @@ p.lead{color:var(--dim);margin:4px 0 18px}
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
   // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. vS2: in the lamp's map (a perspective one,
   // whose texels grow with distance from the lamp at uLP, so its nudge does too). vS3: the same for the second lamp
-  const VS = `attribute vec3 aP,aN;uniform mat4 uM,uVP,uSV0,uSV1,uSV2,uSV3;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLP2;
-varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2,vS3;void main(){vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
+  const VS = `attribute vec3 aP,aN,aC;uniform mat4 uM,uVP,uSV0,uSV1,uSV2,uSV3;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLP2;
+varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;void main(){vC=aC;vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
 vO=aP*vec3(length(uM[0].xyz),length(uM[1].xyz),length(uM[2].xyz));
 vW=w.xyz;vN=uNM*aN;vec3 wn=normalize(vN);
 vS0=(uSV0*vec4(w.xyz+wn*uSI0.y,1.)).xyz*.5+.5;vS1=(uSV1*vec4(w.xyz+wn*uSI1.y,1.)).xyz*.5+.5;
@@ -909,11 +909,13 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
   // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
   // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
+  // uDoor: a wall across x with a doorway in it (g.wall): x, the doorway's z from and to, its top. A lamp's light that would
+  // have to go through the wall is none, without looking in its shadow map
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
-  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
-uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB;
+  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
+uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uDoor;
 float occl(vec3 n){float a=1.;for(int i=0;i<24;i++){if(float(i)>=uAON)break;vec3 r=uAO[i].xyz-vW;float l=length(r),R=uAO[i].w;
 a*=1.-uAOK*clamp(max(dot(n,r/l),0.)*R*R/(l*l),0.,1.);}return a;}
 float pcf(highp sampler2D m,vec3 s,vec4 I){vec2 t=s.xy/I.x-.5,f=fract(t),b=(floor(t)+.5)*I.x;float z=s.z-I.z,a=0.;
@@ -925,11 +927,12 @@ if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&
 return k;}
 vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
 vec3 lv=P.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(K.y,K.z,lv.y);if(ln*cone<=0.)return vec3(0.);
+float q=(uDoor.x-vW.x)/(P.x-vW.x);if(q>0.&&q<1.){vec3 e=mix(vW,P.xyz,q);if(e.z<uDoor.y||e.z>uDoor.z||e.y>uDoor.w)return vec3(0.);}
 float k=1.;if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
 float a=cone*k/(1.+ld*ld/(K.x*K.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return C*ln*a;}
 vec3 h3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
 void main(){if(uShadow>.5){gl_FragColor=vec4(.02,.03,.05,.3);return;}
-vec3 n=normalize(vN);vec3 b=uC;
+vec3 n=normalize(vN);vec3 b0=uC*vC,b=b0;
 if(uChk>.5&&uChk<1.5&&n.y>.5){float c=mod(floor(vW.x*.5)+floor(vW.z*.5),2.);b*=mix(.88,1.,c);vec2 g=abs(fract(vW.xz*.5)-.5);b=mix(b,b*.72,step(.485,max(g.x,g.y)));}
 if(uChk>2.5){float S=uChk<3.5?30.:uChk<4.5?10.:uChk<5.5?60.:10.;vec2 q=abs(n.y)>.5?vW.xz:abs(n.x)>.5?vW.zy:vW.xy;
 if(uChk>5.5){b*=mix(.93,1.,mod(floor(q.x/S),2.));}else{float c=mod(floor(q.x/S)+floor(q.y/S),2.);b*=mix(uChk<3.5?.88:.97,1.,c);vec2 g=abs(fract(q/S)-.5);b=mix(b,b*(uChk<3.5?.72:.82),step(.5-.25/S,max(g.x,g.y)));}}
@@ -953,7 +956,7 @@ if(uGlit>.5){vec3 q=vO*42.;vec3 c=floor(q);vec3 k=h3(c);
 float dd=length(fract(q)-(.25+.5*k));vec3 gn=normalize(n+(h3(c+17.)-.5)*1.8);
 float tw=.45+pow(max(dot(reflect(-v,gn),-uL),0.),10.)+pow(max(dot(gn,v),0.),30.)*.8+pow(.5+.5*sin(uT*4.+k.x*60.),24.);
 col+=smoothstep(.36,.14,dd)*step(.3,k.y)*tw*mix(vec3(1.),b+.3,.35)*1.5;}
-col=mix(col,uC*1.25,uE);
+col=mix(col,b0*1.25,uE);
 float f=1.-exp(-pow(length(vW-uCam)*uFogK,1.7));col=mix(col,uFog,clamp(f,0.,1.)*(1.-uE*.6));
 gl_FragColor=vec4(col,uAlpha);}`;
 
@@ -1034,14 +1037,16 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     if (!gl) return null;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
-    const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
+    const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
-    const aP = 0, aN = 1;
+    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uDoor', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const aP = 0, aN = 1, aC = 2; // (aC: a colour in the mesh, times uC: g.batch; white for every other mesh)
+    gl.vertexAttrib3f(aC, 1, 1, 1);
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
     gl.uniform1i(U.uSM0, 1); gl.uniform1i(U.uSM1, 2); gl.uniform1i(U.uSM2, 3); gl.uniform1i(U.uSM3, 4); gl.uniform1i(U.uSM4, 5); // texture units: 0 the env cube, 1-3 the shadow maps, 4 the screen's occlusion, 5 the second lamp's map
 
     const g = { gl, canvas, W: 1, H: 1, light: norm(opt.light || [-0.45, -1, -0.3]), fog: opt.fog || YS.palette.fog, fogK: opt.fogK ?? 0.021, green: [0, 0, 0] };
+    let made = 0; // (every mesh its own number)
     g.mesh = tris => {
       const d = [];
       // a triangle may bring its own normal, [a, b, c, n] (a shape that isn't convex: a cup's inside faces in)
@@ -1050,11 +1055,11 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     };
     // a mesh from raw numbers, six a vertex: its place and its normal (kept as .v, for g.merge). Every mesh must be made
     // here or by g.mesh: culling needs the box round it
-    g.upload = d => {
+    g.upload = (d, each = 6) => { // (each: 9 with a colour too, g.batch)
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
-      const lo = [0, 1, 2].map(k => { let v = Infinity; for (let i = k; i < d.length; i += 6) v = Math.min(v, d[i]); return v; });
-      const hi = [0, 1, 2].map(k => { let v = -Infinity; for (let i = k; i < d.length; i += 6) v = Math.max(v, d[i]); return v; });
-      return { buf, v: d, n: d.length / 6, c: lerp(lo, hi, 0.5), h: mul(sub(hi, lo), 0.5) }; // c, h: the middle and half size of the box round it
+      const lo = [0, 1, 2].map(k => { let v = Infinity; for (let i = k; i < d.length; i += each) v = Math.min(v, d[i]); return v; });
+      const hi = [0, 1, 2].map(k => { let v = -Infinity; for (let i = k; i < d.length; i += each) v = Math.max(v, d[i]); return v; });
+      return { buf, id: ++made, v: each === 6 ? d : null, each, n: d.length / each, c: lerp(lo, hi, 0.5), h: mul(sub(hi, lo), 0.5) }; // c, h: the middle and half size of the box round it
     };
     // ---- frustum culling: a draw that lands wholly outside the view (the camera's, or a light's while its shadow map
     // is drawn) is skipped. The GPU would throw it all away anyway, so the picture is the same, but each draw costs the
@@ -1063,14 +1068,31 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // a view's six sides, as planes [a, b, c, d]: a point is inside where ax + by + cz + d >= 0
     const sides = V => [0, 1, 2].flatMap(k => [1, -1].map(s => [0, 4, 8, 12].map(i => V[i + 3] + s * V[i + k])));
     // is a mesh's box, moved by matrix m, wholly past one of them?
-    const outside = (F, mesh, m) => {
+    const outside = (F, mesh, m, again) => { // (again: counted already)
       const c = mesh.c, h = mesh.h;
       if (g.cull) for (const p of F) {
         let far = p[0] * m[12] + p[1] * m[13] + p[2] * m[14] + p[3];
         for (let k = 0; k < 3; k++) { const a = p[0] * m[4 * k] + p[1] * m[4 * k + 1] + p[2] * m[4 * k + 2]; far += a * c[k] + Math.abs(a) * h[k]; }
         if (far < 0) { g.skipped++; return true; }
       }
-      g.drawn++; return false;
+      if (!again) g.drawn++; return false;
+    };
+    // ---- walls: g.wall = {x: [from, to], z: [from, to], top, in: {y: [from, to], z: [from, to]}}: a wall across x with a doorway
+    // in it, the only way to see from one side to the other (null: none). in: how far it reaches; a camera out past that
+    // sees round it, so nothing is left out. What lies wholly beyond it, and not in sight through the doorway, isn't drawn
+    g.wall = null;
+    let far = null; // for this camera: {past(lo, hi): wholly beyond?, F: the doorway's four sides as planes, from the eye}
+    const through = eye => {
+      const w = g.wall; if (!w || eye[1] < w.in.y[0] || eye[1] > w.in.y[1] || eye[2] < w.in.z[0] || eye[2] > w.in.z[1]) return null;
+      const right = eye[0] > w.x[1] + 0.01; if (!right && eye[0] >= w.x[0] - 0.01) return null; // (in the doorway: both rooms)
+      const x = right ? w.x[1] : w.x[0], c = [[w.in.y[0], w.z[0]], [w.in.y[0], w.z[1]], [w.top, w.z[1]], [w.top, w.z[0]]].map(([y, z]) => [x, y, z]), mid = lerp(c[0], c[2], 0.5);
+      const F = c.map((a, i) => { let n = cross(sub(a, eye), sub(c[(i + 1) % 4], eye)); if (dot(n, sub(mid, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; });
+      return { F, past: right ? (lo, hi) => hi <= w.x[0] : lo => lo >= w.x[1] };
+    };
+    const hidden = (mesh, m) => {
+      if (!far || !g.cull) return false;
+      const c = m[0] * mesh.c[0] + m[4] * mesh.c[1] + m[8] * mesh.c[2] + m[12], h = Math.abs(m[0]) * mesh.h[0] + Math.abs(m[4]) * mesh.h[1] + Math.abs(m[8]) * mesh.h[2];
+      return far.past(c - h, c + h) && outside(far.F, mesh, m, true);
     };
     // ---- merging: draw items that never move, glued into a few big ones for the depth passes (shadow maps, g.viewDepth),
     // which need only their shape: each draw costs the processor far more than its triangles cost the GPU. Not for the
@@ -1090,6 +1112,22 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       }
       return [...lumps.values()].map(d => [g.upload(new Float32Array(d)), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [1, 1, 1]]);
     };
+    // ...and for the picture itself: glued by what they're made of (their options) and where they are (cell: as above), each
+    // corner with its item's colour. In the order given, within a lump. Not for paint finishes or glitter (they go by the
+    // item's own frame), nor see-through things
+    g.batch = (items, cell) => {
+      const lumps = new Map(), out = [];
+      for (const it of items) {
+        const [mesh, m, c, o = {}] = it, at = p => [0, 1, 2].map(k => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k]);
+        if (o.alpha != null || (o.fin ?? c.fin) || (o.glit ?? c.glit)) { out.push(it); continue; }
+        const key = [o.e || 0, o.chk || 0, o.spec || 0, ...at(mesh.c).map((v, k) => k === 1 ? 0 : Math.floor(v / cell))].join(' '), N = nmat(m), v = mesh.v;
+        if (!lumps.has(key)) lumps.set(key, { d: [], o: { e: o.e, chk: o.chk, spec: o.spec } });
+        const d = lumps.get(key).d;
+        for (let i = 0; i < v.length; i += 6) d.push(...at([v[i], v[i + 1], v[i + 2]]), ...norm([0, 1, 2].map(k => N[k] * v[i + 3] + N[3 + k] * v[i + 4] + N[6 + k] * v[i + 5])), c[0], c[1], c[2]);
+      }
+      for (const { d, o } of lumps.values()) out.push([g.upload(new Float32Array(d), 9), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [1, 1, 1], o]);
+      return out;
+    };
     // does a draw item with these options go in the depth passes? (not a glow, nor anything mostly see-through)
     const casts = (o = {}) => !((o.e || 0) >= 0.5 || o.noCast || (o.alpha ?? 1) < 0.5);
     let view = null; // the camera's sides, from g.begin (null: draw everything)
@@ -1105,14 +1143,20 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // a draw item: [mesh, modelMatrix, colour, {e: emissive 0..1, spec, chk, alpha, fin, glit}]
     // fin/glit (paint finish, glitter) default to the colour's own: YS.look tags painted colours with them
     g.draw = (mesh, m, c, o = {}) => {
-      if (view && outside(view, mesh, m)) return;
+      if (view && (outside(view, mesh, m) || hidden(mesh, m))) return;
+      const each = 4 * mesh.each, dyed = each === 36;
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
-      gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12);
+      gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, each, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, each, 12);
+      if (dyed) { gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, each, 24); }
       gl.uniformMatrix4fv(U.uM, false, m); gl.uniformMatrix3fv(U.uNM, false, nmat(m));
       gl.uniform3fv(U.uC, c); gl.uniform1f(U.uE, o.e || 0); gl.uniform1f(U.uChk, o.chk || 0); gl.uniform1f(U.uSpec, o.spec || 0); gl.uniform1f(U.uAlpha, o.alpha ?? 1);
       gl.uniform1f(U.uFin, o.fin ?? c.fin ?? 0); gl.uniform1f(U.uGlit, o.glit ?? c.glit ?? 0);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+      if (dyed) { gl.disableVertexAttribArray(aC); gl.vertexAttrib3f(aC, 1, 1, 1); }
     };
+    // the nearest first: what they hide is then thrown out before its light is worked out (the costly part). For still
+    // things, by the box round each
+    g.nearFirst = (items, eye) => items.map(it => { const { c, h } = it[0], m = it[1]; return [Math.hypot(...[0, 1, 2].map(k => Math.max(0, Math.abs(m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k] - eye[k]) - Math.abs(m[k]) * h[0] - Math.abs(m[4 + k]) * h[1] - Math.abs(m[8 + k]) * h[2]))), it]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     g.drawAll = items => { for (const it of items) g.draw(it[0], it[1], it[2], it[3]); };
     // start a frame with a camera (from YS.Camera)
     g.begin = cam => {
@@ -1120,7 +1164,9 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       gl.clearColor(g.fog[0], g.fog[1], g.fog[2], 1); gl.clearStencil(0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      view = sides(cam.VP);
+      view = sides(cam.VP); far = through(cam.eye);
+      const wl = g.wall && g.sun.tried ? g.wall : null; // (2 cm to spare, for the soft edges of its shadow. Without shadow maps light goes through walls)
+      gl.uniform4fv(U.uDoor, wl ? [(wl.x[0] + wl.x[1]) / 2, wl.z[0] - 2, wl.z[1] + 2, wl.top + 2] : [1e9, 0, 0, 0]);
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
       const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
@@ -1184,29 +1230,112 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       if (!ok) { gl.deleteTexture(tex); gl.deleteRenderbuffer(depth); gl.deleteFramebuffer(fb); return null; }
       const m = { size, high, tex, fb, VP: null, nudge: 0, bias: 0 };
       m.free = () => { gl.deleteTexture(tex); gl.deleteRenderbuffer(depth); gl.deleteFramebuffer(fb); };
-      const draw = (items, lp) => {
+      const draw = (items, lp, seen) => { // seen(mesh, m): leave it out
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, size, high);
         gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(dprog); gl.uniformMatrix4fv(DU.uLVP, false, m.VP); gl.uniform4fv(DU.uLP, lp);
         const F = sides(m.VP);
         for (const it of items) {
-          if (!casts(it[3]) || outside(F, it[0], it[1])) continue;
-          gl.bindBuffer(gl.ARRAY_BUFFER, it[0].buf);
-          gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12);
-          gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.drawArrays(gl.TRIANGLES, 0, it[0].n);
+          if (!casts(it[3]) || outside(F, it[0], it[1]) || seen && seen(it[0], it[1])) continue;
+          send(it);
         }
         gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return m;
       };
+      const send = it => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, it[0].buf);
+          gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12);
+          gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.drawArrays(gl.TRIANGLES, 0, it[0].n);
+      };
+      // ---- keeping a map: most of what throws shadows never moves. Given the still things on their own (render's and
+      // renderSpot's `still`: the same list each frame), the map is drawn whole only when its light moves; after that just the
+      // patches where something moved, everything in them afresh, so it comes out the same as drawing it all. And what
+      // moves where the still things already shade it (a fly in a room the sun doesn't get to) can't change the map: no
+      // patch. K: {still, VP, lumps: the still things as place() puts
+      // them, grid, was: the last frame's clumps}
+      let K = null;
+      const GRID = 64, SMALL = 512;
+      // where in the map a draw item lands (its box, rounded out: texels from and to, 2 to spare) and how near the light it
+      // gets: null when it isn't in the map. (Run for all that moves, for each map, each frame: so written out plainly)
+      const place = (mesh, M, lp) => {
+        const V = m.VP, c = mesh.c, h = mesh.h, mx = M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12], my = M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13], mz = M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14];
+        const mid = r => V[r] * mx + V[4 + r] * my + V[8 + r] * mz + V[12 + r];
+        const half = r => Math.abs(V[r] * M[0] + V[4 + r] * M[1] + V[8 + r] * M[2]) * h[0] + Math.abs(V[r] * M[4] + V[4 + r] * M[5] + V[8 + r] * M[6]) * h[1] + Math.abs(V[r] * M[8] + V[4 + r] * M[9] + V[8 + r] * M[10]) * h[2];
+        const x = mid(0), y = mid(1), ex = half(0), ey = half(1); let x0 = x - ex, x1 = x + ex, y0 = y - ey, y1 = y + ey, near;
+        if (lp[3]) { // a lamp's: each side at whichever of its depths takes it furthest out
+          const w = mid(3), ew = half(3), hi = w + ew, lo = Math.max(0.4, w - ew); if (hi < 0.4) return null;
+          x0 /= x0 > 0 ? hi : lo; x1 /= x1 > 0 ? lo : hi; y0 /= y0 > 0 ? hi : lo; y1 /= y1 > 0 ? lo : hi;
+          near = (Math.hypot(mx - lp[0], my - lp[1], mz - lp[2]) - h[0] * Math.hypot(M[0], M[1], M[2]) - h[1] * Math.hypot(M[4], M[5], M[6]) - h[2] * Math.hypot(M[8], M[9], M[10])) * lp[3];
+        } else { const z = mid(2), ez = half(2); if (z - ez > 1 || z + ez < -1) return null; near = (z - ez) * 0.5 + 0.5; }
+        if (x0 > 1 || x1 < -1 || y0 > 1 || y1 < -1 || near >= 1) return null;
+        return { x0: Math.max(0, Math.floor((x0 * 0.5 + 0.5) * size) - 2), y0: Math.max(0, Math.floor((y0 * 0.5 + 0.5) * high) - 2), x1: Math.min(size, Math.ceil((x1 * 0.5 + 0.5) * size) + 2), y1: Math.min(high, Math.ceil((y1 * 0.5 + 0.5) * high) + 2), near, h: 0, it: null };
+      };
+      // how far the light gets, at most, in each square of a GRID x GRID chart of the map, still things only: from a
+      // small one read back, once
+      const chart = (still, lp) => {
+        const s = g.shadowMap(SMALL); if (!s) return null;
+        s.VP = m.VP; s.draw(still, lp);
+        const px = new Uint8Array(SMALL * SMALL * 4), n = SMALL / GRID, raw = new Float32Array(GRID * GRID), out = new Float32Array(GRID * GRID);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.readPixels(0, 0, SMALL, SMALL, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.free();
+        for (let y = 0; y < SMALL; y++) for (let x = 0; x < SMALL; x++) { const i = 4 * (y * SMALL + x), j = Math.floor(y / n) * GRID + Math.floor(x / n); raw[j] = Math.max(raw[j], px[i + 3] / 256 + px[i + 2] / 65536 + 1e-4); }
+        for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (raw[(y + b) * GRID + x + a] > out[y * GRID + x] && x + a >= 0 && x + a < GRID) out[y * GRID + x] = raw[(y + b) * GRID + x + a]; // (and its neighbours', to be safe)
+        return out;
+      };
+      const shaded = o => {
+        const G = K && K.grid; if (!G) return false;
+        const X = GRID / size, Y = GRID / high, x0 = Math.min(GRID - 1, Math.floor(o.x0 * X)), x1 = Math.min(GRID - 1, Math.floor(o.x1 * X)), y1 = Math.min(GRID - 1, Math.floor(o.y1 * Y));
+        for (let y = Math.min(GRID - 1, Math.floor(o.y0 * Y)); y <= y1; y++) for (let x = x0; x <= x1; x++) if (G[y * GRID + x] >= o.near) return false;
+        return true;
+      };
+      const meet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+      // those that touch put together (h: what they are and where, as one number)
+      const clumps = list => {
+        const out = [];
+        for (const o of list) {
+          const c = { x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, h: o.h };
+          for (let i = 0; i < out.length; i++) {
+            const b = out[i]; if (!meet(b, c)) continue;
+            c.x0 = Math.min(c.x0, b.x0); c.y0 = Math.min(c.y0, b.y0); c.x1 = Math.max(c.x1, b.x1); c.y1 = Math.max(c.y1, b.y1); c.h = c.h + b.h | 0;
+            out[i] = out[out.length - 1]; out.pop(); i = -1;
+          }
+          out.push(c);
+        }
+        return out;
+      };
+      const mark = (mesh, M) => { let h = mesh.id; for (let i = 0; i < 15; i++) if (i % 4 < 3) h = Math.imul(h, 16777619) ^ Math.round(M[i] * 8192); return h; };
+      const keep = (still, movers, lp, chartIt) => {
+        const whole = !K || K.still !== still || K.VP.some((v, i) => v !== m.VP[i]);
+        if (whole) K = { still, VP: m.VP.slice(), lumps: null, grid: chartIt ? chart(still, lp) : null, was: [] };
+        const put = (list, all) => { const out = []; for (const it of list) { if (!casts(it[3])) continue; const o = place(it[0], it[1], lp); if (o && (all || !shaded(o))) { o.it = it; if (!all) o.h = mark(it[0], it[1]); out.push(o); } } return out; };
+        const on = put(movers), now = clumps(on), was = K.was; K.was = now;
+        if (whole) return draw(still.concat(on.map(o => o.it)), lp);
+        const same = (a, l) => l.some(b => a.h === b.h && a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1);
+        const patches = clumps([...now.filter(a => !same(a, was)), ...was.filter(a => !same(a, now))]);
+        if (!patches.length) return m;
+        if (!K.lumps) K.lumps = put(still, true);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, size, high); gl.enable(gl.SCISSOR_TEST); gl.clearColor(1, 1, 1, 1);
+        gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(dprog); gl.uniformMatrix4fv(DU.uLVP, false, m.VP); gl.uniform4fv(DU.uLP, lp);
+        for (const r of patches) {
+          gl.scissor(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          for (const o of K.lumps) if (meet(o, r)) send(o.it);
+          for (const o of on) if (meet(o, r)) send(o.it);
+        }
+        gl.disable(gl.SCISSOR_TEST); gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return m;
+      };
+      // is a ball at p wholly in the shade of the still things? (a map kept with a chart; false when it can't tell)
+      m.shades = (p, r) => { const o = K && K.grid && place({ c: [0, 0, 0], h: [r, r, r] }, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...p, 1], [0, 0, 0, 0]); return !!o && shaded(o); };
       // a lamp's shadows: a perspective map looking straight down from p, half: its half-angle, far: how far it reaches
-      m.renderSpot = (items, { p, half, far }) => {
+      // (still: see keeping a map; items are then just what moves)
+      m.renderSpot = (items, { p, half, far }, still) => {
         const tx = 2 * Math.tan(half) / size; // a texel's width, per cm from the lamp
         m.VP = YS.math.mm(YS.math.persp(2 * half, 1, 0.5, far), YS.math.look(p, add(p, [0, -1, 0]), [0, 0, 1]).m);
         m.spot = true; m.far = far; m.nudge = 2 * tx; m.bias = 1.5 * tx / far;
-        return draw(items, [...p, 1 / far]);
+        return still ? keep(still, items, [...p, 1 / far], true) : draw(items, [...p, 1 / far]);
       };
       m.draw = draw;
-      m.render = (items, { c, r, d }) => {
+      // chartIt: for a map that stays put, a chart of where its light gets to
+      m.render = (items, { c, r, d }, still, chartIt) => {
         const A = sunAxes(), t = 2 * r / size;
         // slide the box by whole texels only, so shadow edges don't crawl as it follows something around
         const sx = dot(A.x, c), sy = dot(A.y, c);
@@ -1214,7 +1343,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
         const e = add(c, mul(A.z, d)), V = YS.math.look(e, c, A.y).m;
         const O = [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / d, 0, 0, 0, -1, 1]; // orthographic: depth 0..2d from the eye
         m.VP = YS.math.mm(O, V); m.spot = false; m.nudge = 1.5 * t; m.bias = t / (2 * d); // the soft filter reads 2 texels out: clear that much slope
-        return draw(items, [0, 0, 0, 0]);
+        return still ? keep(still, items, [0, 0, 0, 0], chartIt) : draw(items, [0, 0, 0, 0]);
       };
       return m;
     };
@@ -1274,7 +1403,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
       if (!A.d || !A.a || !A.b) return;
-      A.d.VP = cam.VP; A.d.far = cam.far; A.d.draw(items, [...cam.eye, 1 / cam.far]);
+      A.d.VP = cam.VP; A.d.far = cam.far; far = through(cam.eye); A.d.draw(items, [...cam.eye, 1 / cam.far], hidden);
       const B = cam.basis, ty = Math.tan(cam.fov / 2);
       pass(AOP, A.a, u => {
         gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uX, B.x); gl.uniform3fv(u.uY, B.y); gl.uniform3fv(u.uZ, B.z);
@@ -3603,6 +3732,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)
 //   lantern            a second light, always on: {p, c, reach, cone, simple, half, far} (scene.js; gfx.js g.lamp2). Only drawn: robots
 //                      don't sense it as a light
+//   wall               a wall across x between two rooms, and its doorway (gfx.js g.wall): what it hides isn't drawn
 //   cooker             a hob, its rings (solids with o.burner) and its switch (cooker.js)
 //   kettle             needs the cooker: it fires spiders out while the hob is on (kettle.js, match.js)
 //   mug                a coffee bath (mug.js)
@@ -3987,6 +4117,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
     // its shadow map takes in: the whole floor, and the walls to a little over a metre up
     lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 },
+    wall: { x: [X1, -210], z: DOOR.z, top: DOOR.top, in: { y: [0, H], z: [Z0, Z1] } }, // the shared wall: what is behind it isn't drawn
     air: {
       flies: 14, rooms: [{ ...K.air, name: 'kitchen' }, { name: 'living room', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
       doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]] }], // each room's side of the doorway
@@ -7625,7 +7756,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
 // clips (games/brains). Only drawing: nothing here moves anything.
 //   const S = YS.ClimbScene(g, match)    g: YS.Gfx, match: match.js's (its place is what's drawn). The fan and the cooker
 //                                        may be null everywhere below: a place without them
-//   S.shape(solid) -> draw items         S.scenery: the still kitchen, made once
+//   S.shape(solid) -> draw items         S.scenery: the still place, item by item      S.room(cam): draws it (glued, nearest first)
 //   S.silk(a, b, r, glow, web)  S.lineOf(climber, web)  S.disc(p, n, r, colour, alpha, e)
 //   S.sun(focus, movers, opt)   the shadows: call before g.begin each frame (focus: where the sharp ones go);
 //                              false: the player picked simple shadows (picture.js), so draw S.shadows too
@@ -7669,7 +7800,10 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     const holed = s => (KIT.windows || []).reduce((list, W) => list.flatMap(cutBy(W)), [s]);
     const still = [...KIT.solids.filter(s => !moves(s)).flatMap(s => s.o && s.o.e >= 0.25 && s.type === 'box' ? holed(s) : [s]), ...KIT.decor].flatMap(S.shape);
     // both glued into a few lumps for the shadow maps and the nooks (gfx.js g.merge): hundreds fewer draws a frame
-    const LUMP = 60, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
+    const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
+    const roomLumps = g.batch(S.scenery, 150);
+    S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
+    g.wall = KIT.wall || null;
     S.fanItems = fan => fan ? fan.shapes().flatMap(S.shape) : [];
     S.fan = fan => g.drawAll(S.fanItems(fan));
     // the lamp's glass bowl, over everything else: only the sides that face the camera, so it is one even pane, and a
@@ -7783,11 +7917,13 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
       if (!sun.tried) { sun.tried = true; sun.wide = g.shadowMap(opt.wide || KIT.sunMap || 2048); sun.fine = g.shadowMap(opt.fine || 2048); sun.lamp = g.shadowMap(opt.lamp || 2048); }
       if (LANTERN && !sun.lamp2) sun.lamp2 = g.shadowMap(opt.lamp || 2048);
       LAMP.map = sun.lamp; steady(sun.lamp2);
-      const all = stillLumps.concat(movers);
-      if (sun.wide) sun.wide.render(all, ROOM);
-      if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(all, { c, r: 15, d: ROOM.d }); }
-      if (lit && LAMP.map) LAMP.map.renderSpot(all, { p: LAMP.p, half: 1.15, far: 300 });
-      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(all, LANTERN);
+      // (the still things' shadows are kept from frame to frame: gfx.js, keeping a map)
+      if (sun.wide) sun.wide.render(movers, ROOM, stillLumps, true);
+      // the fine one only where the sun gets to: in the shade the wide one says all there is to say
+      if (sun.fine && sun.wide && sun.wide.shades(focus, 22)) sun.fine.VP = null;
+      else if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(movers, { c, r: 15, d: ROOM.d }, stillLumps); }
+      if (lit && LAMP.map) LAMP.map.renderSpot(movers, { p: LAMP.p, half: 1.15, far: 300 }, stillLumps);
+      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(movers, LANTERN, stillLumps);
       return true;
     };
     // simple shadows (the engine's only know the floor; these sit on whatever the spider is on): a dark disc under its
@@ -8186,7 +8322,7 @@ function Clip(box) {
     const movers = [...parts, ...fan, ...ck, ...flies];
     S.occlude([sp]); const mapped = S.sun(sp.p, movers, M.fan, { fine: 1024, wide: 1024, lamp: 1024 }); S.view(cam, movers); // smaller maps: two clips play at once
     g.begin(cam);
-    g.drawAll(S.scenery); g.drawAll(fan); g.drawAll(ck); if (!mapped) g.blended(() => S.shadows(sp)); S.splash(M.splashes); S.strands(); S.lineOf(sp);
+    S.room(cam); g.drawAll(fan); g.drawAll(ck); if (!mapped) g.blended(() => S.shadows(sp)); S.splash(M.splashes); S.strands(); S.lineOf(sp);
     g.drawAll(parts);
     g.drawAll(flies);
     g.blended(() => { S.hobGlow(M.cooker); S.steam(M.t); }); S.glass(M.fan);

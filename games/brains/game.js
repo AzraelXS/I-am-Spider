@@ -139,7 +139,7 @@ function Clip(box) {
     const movers = [...parts, ...fan, ...ck, ...flies];
     S.occlude([sp]); const mapped = S.sun(sp.p, movers, M.fan, { fine: 1024, wide: 1024, lamp: 1024 }); S.view(cam, movers); // smaller maps: two clips play at once
     g.begin(cam);
-    g.drawAll(S.scenery); g.drawAll(fan); g.drawAll(ck); if (!mapped) g.blended(() => S.shadows(sp)); S.splash(M.splashes); S.strands(); S.lineOf(sp);
+    S.room(cam); g.drawAll(fan); g.drawAll(ck); if (!mapped) g.blended(() => S.shadows(sp)); S.splash(M.splashes); S.strands(); S.lineOf(sp);
     g.drawAll(parts);
     g.drawAll(flies);
     g.blended(() => { S.hobGlow(M.cooker); S.steam(M.t); }); S.glass(M.fan);

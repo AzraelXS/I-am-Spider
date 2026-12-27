@@ -21,7 +21,9 @@ Still to do, when there is a second place to do it for:
 
 - A way to pick a place (the Play menu), a hint that fits it, and a best score for each.
 - Rooms with a code to share with friends. (Now everyone in the same place is in one room.)
-- Rooms further apart than a doorway: load or draw only what is near. (Two rooms joined in one world draw as fast as one.)
+- A third room: the renderer knows one wall with one doorway (`g.wall`), so give it a list of them before (or with) the next room.
+  Else the new room is drawn from everywhere. Shadows of still things are painted once and kept, so furniture costs little; what
+  moves in the light costs most, and the shadow maps' memory (four big ones) grows with each room that has its own lamp.
 - Lights: the renderer has two lamps, the kitchen's and the living room's lantern (always on). A third room's needs a way to
   pick which two are drawn. The lantern has no switch, and the robots' light sense doesn't know it.
 - Robots in the house follow their person through the doorway by an instinct (`games/climb/roam.js`), from all 27 spots

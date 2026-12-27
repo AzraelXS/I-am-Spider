@@ -159,6 +159,7 @@
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
     // its shadow map takes in: the whole floor, and the walls to a little over a metre up
     lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 },
+    wall: { x: [X1, -210], z: DOOR.z, top: DOOR.top, in: { y: [0, H], z: [Z0, Z1] } }, // the shared wall: what is behind it isn't drawn
     air: {
       flies: 14, rooms: [{ ...K.air, name: 'kitchen' }, { name: 'living room', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
       doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]] }], // each room's side of the doorway
