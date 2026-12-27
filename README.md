@@ -5,7 +5,7 @@ robot flies, alone, with robot spiders that learned to hunt by themselves, or wi
 
 ![A robot spider's neural network deciding to sneak up on a fly](docs/screenshots/12-brain-piloting-a-robot-buddy.jpg)
 
-So far there are three rooms, a kitchen, a living room and a bedroom, and you pick which one you wake up in. The rest of the house, a garage and a front yard are planned: see
+So far there are four rooms, a kitchen, a living room, a bedroom and a bathroom, and you pick which one you wake up in. The rest of the house, a garage and a front yard are planned: see
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Running it

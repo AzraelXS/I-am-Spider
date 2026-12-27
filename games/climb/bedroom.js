@@ -3,7 +3,7 @@
 // enclosures (tank.js), and a spider that wakes up in here does so in the toadstool hut in one of them.
 //   YS.bedroom({ H, W, wallZ, door }) -> { solids, decor, lures, mirror, lamp, door, lures, bowls, hollows, exits, start, room }
 //     H, W: how high its ceiling is, how thick the walls; wallZ: [its side of the shared wall, the living room's];
-//     door: {x: [from, to], top}
+//     door: {x: [from, to], top}; back: {x, top, half}: another through its back wall, whose other side (from z = half on) is the next room's (bathroom.js: it has that doorway's frame)
 // Same frame as the rest of the house, in centimetres. No sun gets in: its curtains are drawn
 (function (YS) {
   const C = {
@@ -17,18 +17,19 @@
   const rbox = (x, y, z, hx, hy, hz, a, col, o) => ({ type: 'rbox', c: [x, y, z], h: [hx, hy, hz], a, col, o });
   const STEEL = { spec: 0.8 }, SOFT = { spec: 0.02 }, WOOD = { spec: 0.35 }, D = 0.25, OFF = { noCast: true };
 
-  YS.bedroom = ({ H, W, wallZ: [Z1, FAR], door }) => {
-    const X0 = -600, X1 = -225, Z0 = -570, HALF = (Z1 + FAR) / 2, [D0, D1] = door.x, J = 1, TRIM = 6;
+  YS.bedroom = ({ H, W, wallZ: [Z1, FAR], door, back }) => {
+    const X0 = -600, X1 = -225, Z0 = -570, HALF = (Z1 + FAR) / 2, [D0, D1] = door.x, [E0, E1] = back.x, J = 1, TRIM = 6;
     const WALL = { e: 0.34, chk: 6 };
     const shell = [
       box(X0, -W, Z0, X1, 0, Z1, C.floor, { spec: 0.35 }), box(X0, H, Z0, X1, H + W, Z1, C.ceil, { e: 0.36, chk: 5 }),
-      box(X0 - W, -W, Z0 - W, X0, H + W, HALF, C.wall, WALL), box(X1, -W, Z0 - W, X1 + W, H + W, Z1, C.wall, WALL), box(X0, -W, Z0 - W, X1, H + W, Z0, C.wall, WALL),
+      box(X0 - W, -W, back.half, X0, H + W, HALF, C.wall, WALL), box(X1, -W, back.half, X1 + W, H + W, Z1, C.wall, WALL),
+      box(X0, -W, back.half, E0 - J, H + W, Z0, C.wall, WALL), box(E1 + J, -W, back.half, X1, H + W, Z0, C.wall, WALL), box(E0 - J, back.top + J, back.half, E1 + J, H + W, Z0, C.wall, WALL),
       // its side of the shared wall, round the doorway
       box(X0, -W, Z1, D0 - J, H + W, HALF, C.wall, WALL), box(D1 + J, -W, Z1, X1, H + W, HALF, C.wall, WALL), box(D0 - J, door.top + J, Z1, D1 + J, H + W, HALF, C.wall, WALL), box(D0 - J, -W, Z1, D1 + J, 0, FAR, C.oak2, WOOD),
       box(D0 - J, 0, Z1, D0, door.top, FAR, C.oak, WOOD), box(D1, 0, Z1, D1 + J, door.top, FAR, C.oak, WOOD), box(D0 - J, door.top, Z1, D1 + J, door.top + J, FAR, C.oak, WOOD),
       ...[[Z1 - 1.5, Z1], [FAR, FAR + 1.5]].flatMap(([a, b]) => [box(D0 - TRIM, 0, a, D0, door.top + TRIM, b, C.oak, WOOD), box(D1, 0, a, D1 + TRIM, door.top + TRIM, b, C.oak, WOOD), box(D0, door.top, a, D1, door.top + TRIM, b, C.oak, WOOD)]),
       // oak skirting
-      box(X0, 0, Z0, X0 + 1.5, 10, Z1, C.oak, WOOD), box(X1 - 1.5, 0, Z0, X1, 10, Z1, C.oak, WOOD), box(X0, 0, Z0, X1, 10, Z0 + 1.5, C.oak, WOOD), box(X0, 0, Z1 - 1.5, D0 - TRIM, 10, Z1, C.oak, WOOD), box(D1 + TRIM, 0, Z1 - 1.5, X1, 10, Z1, C.oak, WOOD),
+      box(X0, 0, Z0, X0 + 1.5, 10, Z1, C.oak, WOOD), box(X1 - 1.5, 0, Z0, X1, 10, Z1, C.oak, WOOD), box(X0, 0, Z0, E0 - TRIM, 10, Z0 + 1.5, C.oak, WOOD), box(E1 + TRIM, 0, Z0, X1, 10, Z0 + 1.5, C.oak, WOOD), box(X0, 0, Z1 - 1.5, D0 - TRIM, 10, Z1, C.oak, WOOD), box(D1 + TRIM, 0, Z1 - 1.5, X1, 10, Z1, C.oak, WOOD),
     ];
     // the bed, its head to the wall: a quilt with a turned-down edge, pillows, a folded blanket, and room to creep under
     const bed = [
@@ -140,7 +141,7 @@
       ...Array.from({ length: Math.floor((Z1 - Z0) / 15) }, (_, i) => box(X0, 0, Z0 + 15 * (i + 1) - 0.2, X1, 0.05, Z0 + 15 * (i + 1) + 0.2, C.seam, OFF)),
       box(-505.2, 8, -286 - D, -504.8, 194, -286, C.dark), box(NX - 13, 54.4, NZ + 14, NX - 6, 57.6, NZ + 14 + D, [0.3, 1, 0.6], { e: 0.8, noCast: true }),
     ];
-    const room = { name: 'bedroom', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 14, 230, Z1 - 5], mid: [-330, 140, -400], top: 200, cell: { min: [X0 - W, -W, Z0 - W], max: [X1 + W, H + W, HALF] }, dim: true };
+    const room = { name: 'bedroom', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 14, 230, Z1 - 5], mid: [-330, 140, -400], top: 200, cell: { min: [X0 - W, -W, back.half], max: [X1 + W, H + W, HALF] }, dim: true };
     const cx = (D0 + D1) / 2;
     return {
       solids: [...shell, ...bed, ...stand, ...wardrobe, ...blind, ...rug, ...slippers, ...dresser, ...mirror, ...led, ...kit, ...tanks, ...wallThings], decor, room, mirror: mirrorAt,

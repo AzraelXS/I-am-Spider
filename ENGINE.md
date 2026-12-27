@@ -176,11 +176,11 @@ exactly the game a person does:
   and a link to `climb.html?place=<id>`. The page's hint still talks about the kitchen's things, wherever it is.
 - **house.js** `YS.PLACES.house`, what `climb.html` opens: the kitchen's own solids with a sink, dishwasher and bin put in (washing.js; `run` in kitchen.js names what they
   move or cut) and a doorway cut through its left
-  wall (`left` in kitchen.js names the wall and skirting board), the living room beyond, and through that one's back wall the bedroom (bedroom.js, `YS.bedroom`), all one world. A place of several rooms
+  wall (`left` in kitchen.js names the wall and skirting board), the living room beyond, and through that one's back wall the bedroom (bedroom.js, `YS.bedroom`), and behind that the bathroom (bathroom.js, `YS.bathroom`), all one world. A place of several rooms
   gives `air.rooms` and `air.doors` (places.js): flies keep to the room they are in and now and then go through a door,
   sooner toward the spiders; the page says a room's name as you enter it. **To add a room**: cut its doorway in house.js,
-  add its solids, window, lures, room and door (bedroom.js is one room in a file of its own). Whatever robots could be stuck in (an enclosure,
-  an open drawer) goes in `exits`. `starts` is what the page's Start button offers (`?start=<id>`; the pick is saved as `ys-climb-start`;
+  add its solids, window, lures, room and door (bathroom.js is one room in a file of its own). Whatever robots could be stuck in (an enclosure,
+  an open drawer, the bath) goes in `exits`; its `inside` must stop at the top of the rim, or it sends them back up the outside. `starts` is what the page's Start button offers (`?start=<id>`; the pick is saved as `ys-climb-start`;
   `match.setStart(id)`); recordings note it. `YS.PLACES.kitchen`, closed, stays as it is: the gym, the bench and
   recordings without a `place` happen there (`climb.html?place=kitchen`). The replay compare runs there too, unless
   compare.html is given another `?place=`.
@@ -253,7 +253,7 @@ exactly the game a person does:
   `place.windows`, so it lands as a patch with the glazing bars' cross in it; a wide map covers the room, a fine one
   30 cm across follows `focus`; `g.fill` lets some of it into the shade (sky light). The lamp (`place.bulb`) is a
   shadowed spotlight while `fan.light` is on; `place.lantern` is a second one, always lit (the living room's; no switch,
-  and robots don't sense it as a light); `place.ledLamp` a third, for its own room only (the bedroom's, always lit; `dim: true` on a room: no sun). `S.occlude(climbers)` (each frame, every spider in the room) makes
+  and robots don't sense it as a light); `place.roomLamps` are one each for rooms of their own (the bedroom's LED, the bathroom's globe: always lit; `dim: true` on such a room: no sun). `S.occlude(climbers)` (each frame, every spider in the room) makes
   their bodies shut out the sky's soft light near them, so a spider out of the sun still sits on its surface.
   `S.view(cam, movers)` (after `cam.update`) gives everything else its nooks: screen-space occlusion. Casters: the still kitchen plus `movers` (spiders, flies,
   `S.fanItems(fan)`, `S.cookerItems(cooker, t)`).

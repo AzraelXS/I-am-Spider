@@ -337,6 +337,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       const w = waysOut(l); gl.uniform4fv(U['uCell' + x], w.cell); gl.uniform4fv(U['uDoors' + x], w.doors);
       gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
     };
+    let panes = 0; // how many mirrors have been drawn this frame: each marks its pixels with its own number
     let litAs = null; // the room light the shader has now
     const lightFor = i => {
       const r = g.roomLight[i]; if (!r || r === litAs) return; // (in no room: as the last one was)
@@ -349,7 +350,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       gl.clearColor(g.fog[0], g.fog[1], g.fog[2], 1); gl.clearStencil(0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      view = sides(cam.VP); seen = looks(cam.eye, view);
+      view = sides(cam.VP); seen = looks(cam.eye, view); panes = 0;
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
       mapOf(g.sun.fine, 0); mapOf(g.sun.wide, 1); lampIn(g.lamp, ''); lampIn(g.lamp2, '2'); gl.uniform1f(U.uSun, 1); litAs = null;
@@ -374,8 +375,8 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       for (let i = 0; i < 4; i++) VP[4 * i + 2] = a * P[i] - VP[4 * i + 3];
       const pane = () => { gl.uniformMatrix4fv(U.uVP, false, cam.VP); view = null; g.draw(M, at, [1, 1, 1]); };
       gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false);
-      gl.stencilFunc(gl.ALWAYS, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); pane();                         // where it shows
-      gl.stencilFunc(gl.EQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); pane(); // a clean slate there
+      gl.stencilFunc(gl.ALWAYS, ++panes, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); pane();                         // where it shows
+      gl.stencilFunc(gl.EQUAL, panes, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); pane(); // a clean slate there
       gl.depthRange(0, 1); gl.depthFunc(gl.LESS); gl.colorMask(true, true, true, true);
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => add(c, add(mul(x, i), mul(y, j))));
       const through = q.map((p, i) => { let m = cross(sub(p, eye), sub(q[(i + 1) % 4], eye)); if (dot(m, sub(c, eye)) < 0) m = mul(m, -1); m = norm(m); return [...m, -dot(m, eye)]; });
@@ -402,11 +403,12 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // they've been made, so they come back when it's false again
     g.noMaps = () => {
       if (YS.picture.shadows !== 'simple') return false;
-      const s = g.sun; for (const k of ['fine', 'wide', 'lamp', 'lamp2', 'lamp3']) if (s[k]) s[k].free();
-      s.fine = s.wide = s.lamp = s.lamp2 = s.lamp3 = null; s.tried = false; g.ssao.ready = null;
+      const s = g.sun; for (const k of ['fine', 'wide', 'lamp', 'lamp2']) if (s[k]) s[k].free();
+      for (const m of s.own || []) if (m) m.free();
+      s.fine = s.wide = s.lamp = s.lamp2 = s.own = null; s.tried = false; g.ssao.ready = null;
       return true;
     };
-    g.sun = { fine: null, wide: null, lamp: null, lamp2: null, lamp3: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
+    g.sun = { fine: null, wide: null, lamp: null, lamp2: null, own: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
     const dprog = link(DVS, DFS), DU = { uM: gl.getUniformLocation(dprog, 'uM'), uLVP: gl.getUniformLocation(dprog, 'uLVP'), uLP: gl.getUniformLocation(dprog, 'uLP') };
     const big = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
     // the light's own axes: x, y across its view, z back toward it

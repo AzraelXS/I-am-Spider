@@ -1,5 +1,5 @@
 // climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, the living room
-// through it, and through another in that one's back wall the bedroom (bedroom.js). One world: you walk, leap or swing through, there is nothing to load.
+// through it, through another in that one's back wall the bedroom (bedroom.js), and behind that the bathroom (bathroom.js). One world: you walk, leap or swing through, there is nothing to load.
 // The kitchen gets a sink, a dishwasher and a bin on the way (washing.js); by itself it stays a place of its own, as it was: the robot gym's lessons and older recordings happen there.
 // Same frame as the kitchen, in centimetres: its left wall runs from x = -210 to -225, and the living room lies beyond.
 (function (YS) {
@@ -37,7 +37,8 @@
     ...[[-210, -208.5], [X1 - 1.5, X1]].flatMap(([a, b]) => [box(a, 0, D0 - TRIM, b, DOOR.top + TRIM, D0, C.white), box(a, 0, D1, b, DOOR.top + TRIM, D1 + TRIM, C.white), box(a, DOOR.top, D0, b, DOOR.top + TRIM, D1, C.white)]),
   ];
 
-  const BACK = [Z0 - W, Z0], BED = YS.bedroom({ H, W, wallZ: BACK, door: { x: [-308, -238], top: DOOR.top } }), BD = BED.door.hole.across, BH = (BACK[0] + BACK[1]) / 2; // (BH: the middle of the back wall)
+  const BATH = YS.bathroom({ H, W, wallZ: [-585, -570], door: { x: [-492, -422], top: DOOR.top } }); // (-570: the bedroom's back wall)
+  const BACK = [Z0 - W, Z0], BED = YS.bedroom({ H, W, wallZ: BACK, door: { x: [-308, -238], top: DOOR.top }, back: { x: [-492, -422], top: DOOR.top, half: -577.5 } }), BD = BED.door.hole.across, BH = (BACK[0] + BACK[1]) / 2; // (BH: the middle of the back wall)
 
   // ---- the living room ----
   const WALL = { e: 0.4, chk: 6 }; // (a little brighter than the kitchen's: the lantern only shines down)
@@ -162,16 +163,16 @@
   const mid = (D0 + D1) / 2;
   YS.PLACES.house = {
     ...K, id: 'house', name: 'house', left: undefined, run: undefined,
-    solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids],
-    decor: [...SINK.decor, ...decor, ...BED.decor], lures: [...K.lures, ...SINK.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: [...SINK.exits, ...BED.exits],
-    starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376 + TX, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }],
+    solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids, ...BATH.solids],
+    decor: [...SINK.decor, ...decor, ...BED.decor, ...BATH.decor], lures: [...K.lures, ...SINK.lures, ...lures, ...BED.lures, ...BATH.lures], hollows: [...K.hollows, ...BED.hollows], mirrors: [BED.mirror, BATH.mirror], exits: [...SINK.exits, ...BED.exits, ...BATH.exits],
+    starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376 + TX, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }, BATH.start],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
     // its shadow map takes in: the whole floor, and the walls to a little over a metre up
-    lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 }, ledLamp: { ...BED.lamp, room: 2 },
+    lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 }, roomLamps: [{ ...BED.lamp, room: 2 }, { ...BATH.lamp, room: 3 }],
     air: {
-      flies: 20, bowls: BED.bowls, rooms: [{ ...K.air, name: 'kitchen', cell: { min: [HALF, -W, -170], max: [225, H + W, Z1 + W] } }, { name: 'living room', cell: { min: [X0 - W, -W, BH], max: [HALF, H + W, Z1 + W] }, min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }, BED.room],
-      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]], hole: { axis: 0, at: [X1, -210], across: DOOR.z, y: [0, DOOR.top] } }, { rooms: [1, 2], ...BED.door }], // each room's side of the doorway, and the hole itself
+      flies: 24, bowls: BED.bowls, rooms: [{ ...K.air, name: 'kitchen', cell: { min: [HALF, -W, -170], max: [225, H + W, Z1 + W] } }, { name: 'living room', cell: { min: [X0 - W, -W, BH], max: [HALF, H + W, Z1 + W] }, min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }, BED.room, BATH.room],
+      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]], hole: { axis: 0, at: [X1, -210], across: DOOR.z, y: [0, DOOR.top] } }, { rooms: [1, 2], ...BED.door }, { rooms: [2, 3], ...BATH.door }], // each room's side of the doorway, and the hole itself
     },
   };
 })(globalThis.YS = globalThis.YS || {});
