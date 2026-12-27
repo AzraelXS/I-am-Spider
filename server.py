@@ -22,6 +22,11 @@ default) a player made before passwords existed can be given one by whoever logs
 internet, run it behind HTTPS (Caddy, a Cloudflare tunnel...) with --public: no claiming players without a
 password, and the cookie only goes over HTTPS. One address can make 5 new players an hour.
 
+HTTPS at home (--https 8443, beside the usual port): iPhones and iPads from iOS 27 on run the scripts of a plain http:// page
+without their fast compiler, many times slower. The certificate is our own (data/https/, made the first time, for this
+computer's home address), so a device warns about it until it is told to trust it: /home-certificate.crt, on either port.
+Trusting it trusts this computer's address and nothing else: it is limited to that, and the key that signed it isn't kept.
+
 Fly hunt recordings (opt-in, to teach the robot spiders; docs/ai-player-plan.md): a grown-up can switch them on
 for a player on the account page. The fly hunt then sends what that player's spider senses and which controls they
 use, nothing else, to POST /api/recordings, kept under data/recordings/<player id>/ (at most RECORD_CAP each).
@@ -43,7 +48,7 @@ Forgotten password: a player can give a grown-up's email (optional; one email ca
     python3 server.py --test-mail you@example.com     check the mail settings
     python3 server.py --reset-password NAME           set one by hand (asks for it)
 """
-import argparse, base64, getpass, hashlib, hmac, json, math, os, queue, re, secrets, smtplib, socket, sqlite3, ssl, struct, sys, threading, time
+import argparse, base64, getpass, hashlib, hmac, json, math, os, queue, re, secrets, shutil, smtplib, socket, sqlite3, ssl, struct, subprocess, sys, tempfile, threading, time
 from email.message import EmailMessage
 from http import cookies
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -891,6 +896,60 @@ def clean_data(v):
     return v
 
 
+def home_address():
+    """This computer's address on the home network (nothing is sent: it only picks the way out)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(('192.0.2.1', 9))
+            return s.getsockname()[0]
+        except OSError:
+            return '127.0.0.1'
+
+
+def home_certificate(folder, ip):
+    """The files (certificate, key, what a device can trust) for https://ip, made the first time (needs openssl)."""
+    site, key, trust = (os.path.join(folder, f) for f in ('site.crt', 'site.key', 'home-certificate.crt'))
+    mark = os.path.join(folder, 'address')
+    if all(os.path.isfile(f) for f in (site, key, trust, mark)):
+        with open(mark) as f:
+            was = f.read().strip()
+        if was != ip:  # making a new one would silently undo the trust each device was given
+            print(f'  The https certificate is for {was}, but this computer is now {ip}. Delete {folder} to make a new one.', flush=True)
+        return site, key, trust
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    run = lambda *c: subprocess.run(['openssl', *c], check=True, capture_output=True)
+    with tempfile.TemporaryDirectory() as t:  # (the signing key goes with it)
+        at = lambda f: os.path.join(t, f)
+        ec = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes']
+        allowed = f'permitted;IP:{ip}/255.255.255.255,permitted;IP:127.0.0.1/255.255.255.255,permitted;DNS:localhost'
+        run('req', '-x509', *ec, '-keyout', at('ca.key'), '-out', at('ca.crt'), '-days', '800', '-subj', '/CN=I am Spider at home',
+            '-addext', 'basicConstraints=critical,CA:TRUE,pathlen:0', '-addext', 'keyUsage=critical,keyCertSign', '-addext', f'nameConstraints=critical,{allowed}')
+        run('req', *ec, '-keyout', at('site.key'), '-out', at('site.csr'), '-subj', '/CN=I am Spider')
+        with open(at('ext'), 'w') as f:
+            f.write(f'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:{ip},IP:127.0.0.1,DNS:localhost\n')
+        run('x509', '-req', '-in', at('site.csr'), '-CA', at('ca.crt'), '-CAkey', at('ca.key'), '-set_serial', str(secrets.randbits(120)), '-days', '800', '-extfile', at('ext'), '-out', at('site.crt'))
+        os.chmod(at('site.key'), 0o600)
+        for a, b in (('site.key', key), ('site.crt', site), ('ca.crt', trust)):
+            shutil.copy2(at(a), b)
+    with open(mark, 'w') as f:
+        f.write(ip)
+    return site, key, trust
+
+
+class HomeHTTPS(ThreadingHTTPServer):
+    """The same pages over HTTPS. Each connection says its hello in its own thread, so a slow one holds nobody up."""
+    ctx = None
+
+    def process_request_thread(self, request, client_address):
+        try:
+            request.settimeout(15)
+            request = self.ctx.wrap_socket(request, server_side=True)
+            request.settimeout(None)
+        except OSError:  # (ssl.SSLError is one: a browser that doesn't trust the certificate hangs up)
+            return self.shutdown_request(request)
+        super().process_request_thread(request, client_address)
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = 'IAmSpider/1'
     db = None  # set in main
@@ -899,6 +958,7 @@ class Handler(SimpleHTTPRequestHandler):
     mail = None  # Mail, set in main
     recordings = None  # Recordings, or None when they are off
     brains = None  # Brains
+    trust = None  # --https: the certificate a device can be told to trust
 
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=PLAY, **kw)
@@ -999,6 +1059,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send(200, self.recordings.summary(pid))
         if path.startswith('/api/'):
             return self.fail(404, 'no such thing')
+        if path == '/home-certificate.crt' and self.trust:
+            with open(self.trust, 'rb') as f:
+                return self.send(200, f.read(), 'application/x-x509-ca-cert')
         if path == '/':
             path = '/index.html'
         name = path.lstrip('/')
@@ -1121,7 +1184,7 @@ class Handler(SimpleHTTPRequestHandler):
             FORGOTS.wrong(*keys)
             row = self.db.find(name)
             if row and row[2] is not None:  # (a player with no password yet just logs in and chooses one)
-                base = self.mail.url or ('' if self.public else 'http://' + self.headers.get('Host', ''))
+                base = self.mail.url or ('' if self.public else ('https://' if isinstance(self.connection, ssl.SSLSocket) else 'http://') + self.headers.get('Host', ''))
                 if base:  # on the internet the link's address comes from mail.json, never from the request
                     self.mail.reset_link(row[1], row[3], f'{base}/#reset={self.db.new_reset(row[0])}')
                 else:
@@ -1232,6 +1295,7 @@ def main():
     ap.add_argument('--test-mail', metavar='EMAIL', help='send a test email with the mail settings, then quit')
     ap.add_argument('--recordings', choices=('auto', 'on', 'off'), default='auto',
                     help='fly hunt recordings players can switch on (auto: on at home, off with --public)')
+    ap.add_argument('--https', type=int, metavar='PORT', help='serve the same over HTTPS on this port too, with our own certificate (iPads are far faster that way)')
     a = ap.parse_args()
     Handler.db = DB(a.db)
     Handler.mail = Mail(a.mail)
@@ -1260,6 +1324,17 @@ def main():
           + ('by email' if Handler.mail.smtp else 'in this log') + ')', flush=True)
     if a.public and not Handler.mail.url:
         print(f'  Set "url" in {a.mail} (the server\'s https:// address) so forgot-password links can be made.', flush=True)
+    if a.https:
+        try:
+            site, key, trust = home_certificate(os.path.join(os.path.dirname(os.path.abspath(a.db)), 'https'), home_address())
+            safe = HomeHTTPS((a.host, a.https), Handler)
+            safe.ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+            safe.ctx.load_cert_chain(site, key)
+            Handler.trust = trust
+            threading.Thread(target=safe.serve_forever, daemon=True).start()
+            print(f'  and on https://{home_address()}:{a.https}/', flush=True)
+        except (OSError, subprocess.CalledProcessError) as e:  # (no openssl, or the port is taken: the plain one still works)
+            print(f'  No https: {e}', flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

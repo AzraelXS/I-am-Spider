@@ -11,7 +11,8 @@
   // requestAnimationFrame loop with clamped dt (seconds)
   YS.loop = fn => {
     let last = performance.now();
-    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); if (YS.picture) YS.picture.tick(now - last); last = now; fn(dt, now); requestAnimationFrame(tick); };
+    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); if (YS.picture) YS.picture.tick(now - last); last = now; const t = performance.now(); fn(dt, now); YS.loop.spent += performance.now() - t; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   };
+  YS.loop.spent = 0; // the time the page's own script has taken so far, ms (climb's speedtest.js)
 })(globalThis.YS = globalThis.YS || {});

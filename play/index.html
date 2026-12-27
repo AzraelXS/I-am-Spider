@@ -1003,10 +1003,12 @@ a.game:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   // vO: the vertex in the part's own frame, scaled to world size, so glitter flakes stick to the part as it moves
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
   // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. (The lamps' maps are looked up in the other shader)
-  const VS = `attribute vec3 aP,aN,aC;uniform mat4 uM,uVP,uSV0,uSV1;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1;
-varying vec3 vN,vW,vO,vS0,vS1,vC;void main(){vC=aC;vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
-vO=aP*vec3(length(uM[0].xyz),length(uM[1].xyz),length(uM[2].xyz));
-vW=w.xyz;vN=uNM*aN;vec3 wn=normalize(vN);
+  // uMany: many of one mesh at once (g.drawAll): where each is comes as attributes (aR0..2: the rows of its matrix), and its colour as aC
+  const VS = `attribute vec3 aP,aN,aC;attribute vec4 aR0,aR1,aR2;uniform float uMany;uniform mat4 uM,uVP,uSV0,uSV1;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1;
+varying vec3 vN,vW,vO,vS0,vS1,vC;void main(){vC=aC;bool I=uMany>.5;vec4 p1=vec4(aP,1.),w=I?vec4(dot(aR0,p1),dot(aR1,p1),dot(aR2,p1),1.):uM*p1;
+vec3 X=I?vec3(aR0.x,aR1.x,aR2.x):uM[0].xyz,Y=I?vec3(aR0.y,aR1.y,aR2.y):uM[1].xyz,Z=I?vec3(aR0.z,aR1.z,aR2.z):uM[2].xyz;if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
+vO=aP*vec3(length(X),length(Y),length(Z));
+vW=w.xyz;vN=I?X*(aN.x/max(dot(X,X),1e-12))+Y*(aN.y/max(dot(Y,Y),1e-12))+Z*(aN.z/max(dot(Z,Z),1e-12)):uNM*aN;vec3 wn=normalize(vN);
 vS0=(uSV0*vec4(w.xyz+wn*uSI0.y,1.)).xyz*.5+.5;vS1=(uSV1*vec4(w.xyz+wn*uSI1.y,1.)).xyz*.5+.5;
 gl_Position=uVP*w;}`;
   // uChk: 0 plain · 1 lab grid checker · 2 mowed turf stripes with a lighter green disc (uGreen = x,z,radius), dark below y=0
@@ -1086,7 +1088,7 @@ gl_FragColor=vec4(col,uAlpha);}`;
   // a shadow map's picture: how far the light reaches at each texel, 0..1 in base 256 across the four 8-bit channels
   // (w the top digit), each a whole number of 255ths so the GPU's rounding to 8 bits keeps it exact
   // (a lamp's map: distance from the lamp, times uLP.w = 1 / its reach)
-  const DVS = `attribute vec3 aP;uniform mat4 uM,uLVP;uniform vec4 uLP;varying vec4 vD;void main(){vec4 w=uM*vec4(aP,1.),p=uLVP*w;
+  const DVS = `attribute vec3 aP;attribute vec4 aR0,aR1,aR2;uniform float uMany;uniform mat4 uM,uLVP;uniform vec4 uLP;varying vec4 vD;void main(){vec4 p1=vec4(aP,1.),w=uMany>.5?vec4(dot(aR0,p1),dot(aR1,p1),dot(aR2,p1),1.):uM*p1,p=uLVP*w;
 vD=vec4(w.xyz-uLP.xyz,p.z*.5+.5);gl_Position=p;}`;
   // (a distance is worked out at each pixel: blended from a face's corners, it comes out much too far in the middle of a big
   // one near by, a table top under the camera: no nook where the mug stands on it)
@@ -1158,13 +1160,13 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
   };
 
   YS.Gfx = function (canvas, opt = {}) {
-    const gl = canvas.getContext('webgl', { antialias: true, stencil: true });
+    const gl = canvas.getContext('webgl', { antialias: !/[?&]aa=0\b/.test(location.search), stencil: true });
     if (!gl) return null;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
-    const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
+    const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); for (const k of [0, 1, 2]) gl.bindAttribLocation(p, 3 + k, 'aR' + k); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uSun', 'uAO', 'uAOB', 'uAON', 'uAOK', 'uSheer', 'uMir', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const U = {}; ['uM', 'uMany', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uSun', 'uAO', 'uAOB', 'uAON', 'uAOK', 'uSheer', 'uMir', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     const aP = 0, aN = 1, aC = 2; // (aC: a colour in the mesh, times uC: g.batch; white for every other mesh)
     gl.vertexAttrib3f(aC, 1, 1, 1);
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
@@ -1321,7 +1323,64 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // the nearest first: what they hide is then thrown out before its light is worked out (the costly part). For still
     // things, by the box round each
     g.nearFirst = (items, eye) => items.map(it => { const { c, h } = it[0], m = it[1]; return [Math.hypot(...[0, 1, 2].map(k => Math.max(0, Math.abs(m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k] - eye[k]) - Math.abs(m[k]) * h[0] - Math.abs(m[4 + k]) * h[1] - Math.abs(m[8 + k]) * h[2]))), it]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    g.drawAll = items => { for (const it of items) g.draw(it[0], it[1], it[2], it[3]); };
+    // many draw items. Each draw costs the processor time to send, on an iPad far more than what it draws (a dressed spider is
+    // over 200 little pieces, drawn again in a mirror and for each shadow). So those of the same mesh, made of the same (their
+    // options) and in the same room go in one draw, their places and colours in a buffer. Solid things: their order isn't kept
+    const inst = gl.getExtension('ANGLE_instanced_arrays'), rowsBuf = gl.createBuffer();
+    let rows = new Float32Array(15 * 256), call = 0;
+    // sorts items into groups: same(a, b): can go together (their meshes are the same already)
+    const grouped = (items, of) => {
+      const list = []; call++;
+      for (const it of items) {
+        const mesh = it[0], o = of(it);
+        if (mesh.call !== call) { mesh.call = call; mesh.groups = []; }
+        let G = mesh.groups.find(q => q.e === o.e && q.chk === o.chk && q.spec === o.spec && q.alpha === o.alpha && q.fin === o.fin && q.glit === o.glit && q.room === o.room);
+        if (!G) { G = o; G.items = []; G.mesh = mesh; mesh.groups.push(G); list.push(G); }
+        G.items.push(it);
+      }
+      return list;
+    };
+    // the groups of two or more, each by one draw. set(G): its uniforms. tint: with colours
+    const sendMany = (list, uMany, set, tint) => {
+      let n = 0; for (const G of list) n += G.items.length;
+      if (rows.length < n * 15) rows = new Float32Array(n * 30);
+      let k = 0;
+      for (const G of list) for (const [, m, c] of G.items) {
+        rows[k] = m[0]; rows[k + 1] = m[4]; rows[k + 2] = m[8]; rows[k + 3] = m[12]; rows[k + 4] = m[1]; rows[k + 5] = m[5]; rows[k + 6] = m[9]; rows[k + 7] = m[13];
+        rows[k + 8] = m[2]; rows[k + 9] = m[6]; rows[k + 10] = m[10]; rows[k + 11] = m[14]; rows[k + 12] = c[0]; rows[k + 13] = c[1]; rows[k + 14] = c[2]; k += 15;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, rowsBuf); gl.bufferData(gl.ARRAY_BUFFER, rows.subarray(0, k), gl.STREAM_DRAW);
+      const own = tint ? [3, 4, 5, aC] : [3, 4, 5];
+      for (const a of own) { gl.enableVertexAttribArray(a); inst.vertexAttribDivisorANGLE(a, 1); }
+      gl.uniform1f(uMany, 1);
+      let at = 0;
+      for (const G of list) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, rowsBuf);
+        for (let i = 0; i < 3; i++) gl.vertexAttribPointer(3 + i, 4, gl.FLOAT, false, 60, at * 60 + 16 * i);
+        if (tint) gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 60, at * 60 + 48);
+        gl.bindBuffer(gl.ARRAY_BUFFER, G.mesh.buf); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12);
+        if (set) set(G);
+        inst.drawArraysInstancedANGLE(gl.TRIANGLES, 0, G.mesh.n, G.items.length); at += G.items.length;
+      }
+      gl.uniform1f(uMany, 0);
+      for (const a of own) { inst.vertexAttribDivisorANGLE(a, 0); gl.disableVertexAttribArray(a); }
+      gl.vertexAttrib3f(aC, 1, 1, 1);
+    };
+    const NONE_ = {}, looksOf = ([mesh, m, c, o = NONE_]) => ({ e: o.e || 0, chk: o.chk || 0, spec: o.spec || 0, alpha: o.alpha ?? 1, fin: o.fin ?? c.fin ?? 0, glit: o.glit ?? c.glit ?? 0, room: g.roomLight ? roomOf(mesh, m) : -1 });
+    const setLooks = G => {
+      if (g.roomLight) lightFor(G.room);
+      gl.uniform1f(U.uE, G.e); gl.uniform1f(U.uChk, G.chk); gl.uniform1f(U.uSpec, G.spec); gl.uniform1f(U.uAlpha, G.alpha); gl.uniform1f(U.uFin, G.fin); gl.uniform1f(U.uGlit, G.glit);
+    };
+    g.many = true; // (false: one by one, to compare)
+    g.drawAll = items => {
+      if (!inst || !g.many || items.length < 4) { for (const it of items) g.draw(it[0], it[1], it[2], it[3]); return; }
+      const some = [];
+      for (const it of items) if (it[0].each !== 6) g.draw(it[0], it[1], it[2], it[3]); else if (!view || !outside(view, it[0], it[1]) && !hidden(it[0], it[1])) some.push(it);
+      const kept = view, list = []; view = null; // (looked at already)
+      for (const G of grouped(some, looksOf)) if (G.items.length > 1) list.push(G); else { const it = G.items[0]; g.draw(it[0], it[1], it[2], it[3]); }
+      view = kept;
+      if (list.length) { gl.uniform3f(U.uC, 1, 1, 1); sendMany(list, U.uMany, setLooks, true); }
+    };
     // start a frame with a camera (from YS.Camera)
     // the lamps: the shader works out two for each pixel. g.lamp2 is the same all over; which one the first is may go by the
     // room a thing is in: g.roomLight = [{lamp, sun}, ...], one for each of g.rooms (null: g.lamp and the sun everywhere).
@@ -1436,7 +1495,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       return true;
     };
     g.sun = { fine: null, wide: null, lamp: null, lamp2: null, own: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
-    const dprog = link(DVS, DFS), DU = { uM: gl.getUniformLocation(dprog, 'uM'), uLVP: gl.getUniformLocation(dprog, 'uLVP'), uLP: gl.getUniformLocation(dprog, 'uLP') };
+    const dprog = link(DVS, DFS), DU = { uM: gl.getUniformLocation(dprog, 'uM'), uMany: gl.getUniformLocation(dprog, 'uMany'), uLVP: gl.getUniformLocation(dprog, 'uLVP'), uLP: gl.getUniformLocation(dprog, 'uLP') };
     const big = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
     // the light's own axes: x, y across its view, z back toward it
     const sunAxes = () => { const z = mul(g.light, -1), x = norm(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z)); return { x, y: cross(z, x), z }; };
@@ -1466,10 +1525,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
         gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(dprog); gl.uniformMatrix4fv(DU.uLVP, false, m.VP); gl.uniform4fv(DU.uLP, lp);
         const F = sides(m.VP);
-        for (const it of items) {
-          if (!casts(it[3]) || outside(F, it[0], it[1]) || seen && seen(it[0], it[1])) continue;
-          send(it);
-        }
+        sendAll(items.filter(it => casts(it[3]) && !outside(F, it[0], it[1]) && !(seen && seen(it[0], it[1]))));
         gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return m;
       };
@@ -1477,6 +1533,13 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
           gl.bindBuffer(gl.ARRAY_BUFFER, it[0].buf);
           gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 24, 12);
           gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.drawArrays(gl.TRIANGLES, 0, it[0].n);
+      };
+      // (those of the same mesh in one draw: see g.drawAll)
+      const sendAll = list => {
+        if (!inst || !g.many || list.length < 4) { list.forEach(send); return; }
+        const some = [];
+        for (const G of grouped(list, () => ({}))) if (G.items.length > 1) some.push(G); else send(G.items[0]);
+        if (some.length) sendMany(some, DU.uMany, null, false);
       };
       // ---- keeping a map: most of what throws shadows never moves. Given the still things on their own (render's and
       // renderSpot's `still`: the same list each frame), the map is drawn whole only when its light moves; after that just the
@@ -1549,7 +1612,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
         for (const r of patches) {
           gl.scissor(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           for (const o of K.lumps) if (meet(o, r)) send(o.it);
-          for (const o of on) if (meet(o, r)) send(o.it);
+          sendAll(on.filter(o => meet(o, r)).map(o => o.it));
         }
         gl.disable(gl.SCISSOR_TEST); gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return m;
@@ -2023,9 +2086,10 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
   // requestAnimationFrame loop with clamped dt (seconds)
   YS.loop = fn => {
     let last = performance.now();
-    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); if (YS.picture) YS.picture.tick(now - last); last = now; fn(dt, now); requestAnimationFrame(tick); };
+    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); if (YS.picture) YS.picture.tick(now - last); last = now; const t = performance.now(); fn(dt, now); YS.loop.spent += performance.now() - t; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   };
+  YS.loop.spent = 0; // the time the page's own script has taken so far, ms (climb's speedtest.js)
 })(globalThis.YS = globalThis.YS || {});
 
 // YS engine · store: where the game keeps things between visits (the outfit, the My spiders shelf, best scores,

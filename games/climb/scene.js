@@ -260,7 +260,7 @@
       const gl = g.gl;
       gl.colorMask(false, false, false, false); g.drawAll(parts); gl.colorMask(true, true, true, true);
       gl.depthFunc(gl.LEQUAL);
-      g.blended(() => { for (const it of parts) g.draw(it[0], it[1], it[2], { ...it[3], alpha: a }); });
+      g.blended(() => g.drawAll(parts.map(it => [it[0], it[1], it[2], { ...it[3], alpha: a }]))); // (grouped just as in the first pass, so the depths are the same)
       gl.depthFunc(gl.LESS);
     };
     return S;

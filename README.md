@@ -19,6 +19,9 @@ python3 server.py
 Then open http://localhost:8010. Everyone who opens the game from the same server shares it. Opening
 `play/index.html` straight from disk works too, for playing alone.
 
+**iPhones and iPads** (iOS 27 on) run plain `http://` pages many times slower. Start the server with `--https 8443` too (this needs
+`openssl`) and open `https://<this computer's address>:8443` on them. They warn about the certificate, which the server made itself.
+
 ## Controls
 
 | | Keyboard and mouse | Touch | Controller |

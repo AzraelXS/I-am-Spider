@@ -65,7 +65,8 @@
         "scene.js",
         "eyes.js",
         "brainview.js",
-        "game.js"
+        "game.js",
+        "speedtest.js"
       ]
     },
     "trainer.html": {

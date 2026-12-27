@@ -507,6 +507,11 @@ focus and a soft one over the casters (fitted the first frame, `up` higher for t
 focus (a scene with no edge, like the crossing's road), sets `g.fill` and `g.ssao`, and draws the occlusion's view;
 false when the GPU can't or the player picked simple shadows (then fall back to `g.shadows`). Items with `o.far` (`YS.decorRocks`) cast nothing. The
 school passes walls as casters even while they're cut away, its window wall in pieces round the glass.
+**Many at once**: `g.drawAll(items)` sends all items of the same mesh and options (and room) as one instanced draw, and the shadow maps do
+the same, so a dressed spider's 200-odd pieces take some 40 draws. Draws are what an iPad runs short of, not pixels: put moving things
+through `drawAll` in one list, and build them from shared meshes (`g.M`). Solid things only, their order isn't kept. `g.many = false` turns it off, to compare.
+**What is slow on a phone or a tablet?** Don't guess: open `climb.html?speed` there (`games/climb/speedtest.js`). It switches parts of the game
+off one at a time and shows the frame rate each leaves.
 **YS.picture** (`res`, `pick`, `shadows`, `set`): the player's picks from the cog menu, read every frame, so they change as you
 watch. Sharpness starts on 'auto': `YS.AutoSharp` (picture.js) goes by the time between frames, fed by `YS.loop`, and steps `res`
 between 1 and 0.5 to keep to 60 a second; where fewer pixels don't help (a tablet saving its battery) it stays sharp. When timing or
