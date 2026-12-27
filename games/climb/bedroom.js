@@ -80,7 +80,7 @@
 
     // ---- the enclosures ----
     // the start: tall, red toadstools, a crooked branch, purple silk flowers, and the hut on the soil
-    const A = YS.tank({ c: [-306, TOP, -543], w: 14, d: 13.5, h: 23 }), hut = YS.toadstoolHut(A.at(-0.9, 2.45, -1.5), C.red), cupA = YS.clearCup(A.at(4.9, 10.2, 1.2));
+    const A = YS.tank({ c: [-306, TOP, -545], w: 14, d: 13.5, h: 23, drop: true }), hut = YS.toadstoolHut(A.at(-0.9, 2.45, -1.5), C.red), cupA = YS.clearCup(A.at(4.9, 10.2, 1.2));
     const PURPLE = [[0.6, 0.42, 0.86], [0.8, 0.7, 0.96], [0.98, 0.9, 0.6]], ORCHID = [[0.93, 0.88, 0.97], [0.66, 0.36, 0.76], [0.95, 0.75, 0.35]], ROSE = [[0.72, 0.2, 0.34], [0.9, 0.42, 0.52], [0.95, 0.8, 0.4]];
     const red = [
       ...hut.solids, ...YS.toadstool(A.at(4.6, -0.2, -4), 1.7, 3.2, C.red),
@@ -90,14 +90,14 @@
     ];
     const silk = [[A.at(-6.7, 18.4, -3), A.at(-3.9, 16.4, -2.6)], [A.at(-4.4, 20.1, -5.4), A.at(-3.9, 16.4, -2.6)], [A.at(-2, 20.1, -1), A.at(-3.9, 16.4, -2.6)], [A.at(-6.7, 15.6, -1), A.at(-3.9, 16.4, -2.6)], [A.at(-6.7, 17, -5), A.at(-4.4, 20.1, -5.4)]].map(([a, b]) => cap(a, b, 0.035, [0.95, 0.96, 1], { e: 0.3, noCast: true })); // someone's old hammock, up in the corner
     // the other tall one: black toadstools, driftwood, a rose
-    const B = YS.tank({ c: [-345, TOP, -545], w: 14, d: 13.5, h: 23 }), cupB = YS.clearCup(B.at(4.9, 12, 1.4));
+    const B = YS.tank({ c: [-345, TOP, -545], w: 14, d: 13.5, h: 23, drop: true }), cupB = YS.clearCup(B.at(4.9, 12, 1.4));
     const black = [
       ...YS.toadstool(B.at(-3.6, -0.2, -2.6), 2.6, 5.6, C.black), ...YS.toadstool(B.at(0.4, -0.2, -4.6), 1.5, 3, C.black),
       YS.twig([B.at(-5.2, 0.6, 3.6), B.at(-1.4, 1.5, 2), B.at(2.6, 1.9, 0.4), B.at(5.6, 3, -1.6)], 1.3, 0.85), YS.twig([B.at(2.6, 1.9, 0.4), B.at(2.2, 6.4, -2), B.at(-0.6, 11, -3.4), B.at(-3.6, 16.4, -4)], 0.7, 0.35),
       ...YS.bloom(B.at(-3.4, 17, -3.2), [0.3, 0.5, 1], 2.3, ROSE), ...YS.sprig([B.at(4.6, 2.6, -2.6), B.at(5, 7, -4), B.at(3.8, 11, -4.6)], 2.6, 5), ...cupB.solids,
     ];
     // the tiny one with a gable: a purple ball to sleep in up under its roof, a ledge, a branch
-    const T = YS.tank({ c: [-325.5, TOP, -540], w: 10.5, d: 10, h: 13, roof: 4, soil: 1.8, lip: 2.8, top: 2 }), ball = YS.roundHide(T.at(-2.7, 10.6, -2.2), 2.1, [0.25, 0.1, 1], C.lilac), cupT = YS.clearCup(T.at(3.2, 4.6, 0.6), 1.7, 1.6);
+    const T = YS.tank({ c: [-325.5, TOP, -540], slide: 6.6, w: 10.5, d: 10, h: 13, roof: 4, soil: 1.8, lip: 2.8, top: 2 }), ball = YS.roundHide(T.at(-2.7, 10.6, -2.2), 2.1, [0.25, 0.1, 1], C.lilac), cupT = YS.clearCup(T.at(3.2, 4.6, 0.6), 1.7, 1.6);
     const tiny = [
       ...ball.solids, YS.twig([T.at(-3.4, -0.3, 1.8), T.at(-1.8, 3, 0), T.at(0.4, 6.4, -2.2), T.at(2.8, 11.4, -2.8)], 0.7, 0.35), box(...T.at(-5, 5.2, -3.6), ...T.at(-2.2, 5.6, -0.4), C.lilac, { spec: 0.4 }), box(...T.at(1, 4.1, -1.4), ...T.at(5, 4.5, 2.4), C.lilac, { spec: 0.4 }),
       ...YS.sprig([T.at(1.4, 0, -3.8), T.at(1.8, 4, -4), T.at(3.6, 8, -3.8)], 1.3, 7), ...YS.sprig([T.at(-3.6, 0, -3.6), T.at(-3.2, 2.4, -3.2)], 1.2, 5), ...cupT.solids,
@@ -120,7 +120,7 @@
       YS.lathe({ c: [-378, TOP, -541], sides: 24, o: { spec: 0.5 }, prof: [[0, 0, C.milk], [4, 0, C.milk], [4.4, 0.6, C.milk], [4.4, 10, C.milk], [3.6, 12.4, C.milk], [1.7, 13.6, C.dark], [1.7, 15.6, C.dark], [0, 15.6, C.dark]] }),
       box(-379.6, TOP + 15.4, -543, -376.4, TOP + 18, -534.6, C.dark, { spec: 0.5 }), cap([-378, TOP + 15.6, -537.4], [-378, TOP + 12.4, -536], 0.5, C.dark),
       cyl(-383, TOP, -556, 5, 0.6, C.paper), ...[0, 7.4].flatMap(y => [YS.clearCup([-366, TOP + y, -556], 4.6, 7.2)]).flatMap(q => q.solids),
-      cap([-352, TOP + 0.45, -526], [-338, TOP + 0.45, -524], 0.4, C.red), cap([-338, TOP + 0.45, -524], [-335.4, TOP + 0.4, -523.6], 0.38, C.steel, STEEL), cap([-335.4, TOP + 0.35, -523.6], [-333, TOP + 0.3, -523.3], 0.3, C.wood, SOFT),
+      cap([-334, TOP + 0.45, -526], [-320, TOP + 0.45, -524], 0.4, C.red), cap([-320, TOP + 0.45, -524], [-317.4, TOP + 0.4, -523.6], 0.38, C.steel, STEEL), cap([-317.4, TOP + 0.35, -523.6], [-315, TOP + 0.3, -523.3], 0.3, C.wood, SOFT),
       ...[-0.7, 0.7].map(s => cap([-383, TOP + 0.35, -526 + s], [-364, TOP + 0.35, -527], 0.28, C.steel, STEEL)),
       rbox(-260, TOP + 0.9, -526.5, 8, 0.9, 5, 0.08, C.blue),
     ];
@@ -155,7 +155,7 @@
       bowls: [cupA, cupB, cupT, cupL].map(q => ({ p: q.p, n: [0, 1, 0] })), hollows: [hut.inside, ball.inside], exits: [...[A, B, T, L].map(t => t.exit), sock],
       // in the hut; and for others, about its enclosure and on the dresser before it
       start: { id: 'bedroom', name: 'The bedroom', about: 'in a toadstool hut, in a spider enclosure on the dresser', spot: 'the toadstool hut', on: 'in',
-        slots: [hut.start, A.at(-3.4, 0.3, 4.4), [-309, TOP + 0.3, -526], [-300, TOP + 0.3, -525], [-318, TOP + 0.3, -525], [-290, TOP + 0.3, -526]] },
+        slots: [hut.start, A.at(-3.4, 0.3, 4.4), [-296, TOP + 0.3, -526], [-290, TOP + 0.3, -525], [-284, TOP + 0.3, -526], [-278, TOP + 0.3, -525]] },
     };
   };
 })(globalThis.YS = globalThis.YS || {});

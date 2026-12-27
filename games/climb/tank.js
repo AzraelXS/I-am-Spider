@@ -1,7 +1,8 @@
 // climb · tank: a jumping spider keeper's clear acrylic enclosures, and what goes in them, at real sizes (cm): after the
 // ones on a real dresser. Everything in them can be climbed, the acrylic too.
-//   YS.tank({ c, w, d, h, front, roof, lip, top, soil }) -> { solids, decor, exit, soil, at(x, y, z) }
-//     c: the middle of its underside; w, d, h: across, deep, high; its door is in front (+z), standing open
+//   YS.tank({ c, w, d, h, front, roof, lip, top, soil, slide, drop }) -> { solids, decor, exit, soil, at(x, y, z) }
+//     c: the middle of its underside; w, d, h: across, deep, high; its door is in front (+z), slid open to the right by `slide`, or (drop) let down
+//       on a hinge along its foot
 //     front: how high the front is, when lower than the back (its lid slopes); roof: how far a gable rises over h
 //     lip: how high the strip under the door is; top: how far under the lid the door ends; soil: how deep the soil is
 //     at(x, y, z): a point in it: from its middle, up from its soil. soil: how high that is. exit: {inside(p), out}
@@ -43,7 +44,7 @@
 
   YS.magnet = (p, out) => YS.lathe({ c: sub(p, mul(norm(out), 0.3)), up: out, sides: 14, o: { spec: 0.9, noCast: true }, prof: [[0, 0, STEEL], [0.5, 0, STEEL], [0.55, 0.06, STEEL], [0.55, 0.6, STEEL], [0.48, 0.66, STEEL], [0, 0.66, STEEL]] });
 
-  YS.tank = ({ c, w, d, h, front = h, roof = 0, lip = 3.6, top = 3, soil = 2.2, swing = 1.85 }) => {
+  YS.tank = ({ c, w, d, h, front = h, roof = 0, lip = 3.6, drop = false, top = drop ? 1.2 : 3, soil = 2.2, slide = 0.68 * w }) => {
     const [cx, y0, cz] = c, x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, P = (x, y, z) => [x, y0 + y, z], list = [], dots = [];
     const put = (pts, n) => list.push({ pts, n });
     const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
@@ -58,20 +59,32 @@
     else put([P(x0, h, z0), P(x1, h, z0), P(x1, front, z1), P(x0, front, z1)], norm([0, d, h - front]));
     put([P(x0, 0, z1), P(x1, 0, z1), P(x1, lip, z1), P(x0, lip, z1)], Z);
     const y1 = front - top; put([P(x0, y1, z1), P(x1, y1, z1), ...gable(z1)], Z);
-    for (let i = 0; i < 9; i++) dots.push({ p: P(x0 + (i + 1) * w / 10, y1 + 1.2, z1), u: [0.16, 0, 0], v: [0, 0.16, 0], n: Z });
-    // the door, open, on its hinge at the left
-    const u = [Math.cos(swing), 0, Math.sin(swing)], far = add([x0, 0, z1 + 0.3], mul(u, w - 0.5)), n = [-u[2], 0, u[0]];
-    put([P(x0, lip + 0.2, z1 + 0.3), P(far[0], lip + 0.2, far[2]), P(far[0], y1 - 0.2, far[2]), P(x0, y1 - 0.2, z1 + 0.3)], n);
+    if (!drop) for (let i = 0; i < 9; i++) dots.push({ p: P(x0 + (i + 1) * w / 10, y1 + 1.2, z1), u: [0.16, 0, 0], v: [0, 0.16, 0], n: Z });
+    const dx = x0 + slide, dz = z1 + 0.3, across = (a, b, y, Y, z) => [P(a, y, z), P(b, y, z), P(b, Y, z), P(a, Y, z)], rails = [], catches = [];
+    if (drop) {
+      // the door is hinged along its foot and latched at its top: let down, its far edge rests on what the enclosure stands on, a ramp
+      const long = y1 - lip - 0.2, s = (lip - 0.2) / long, k = Math.sqrt(1 - s * s), on = (x, t, up) => P(x, lip - s * t + k * up, dz + k * t + s * up), n = [0, k, s];
+      put([on(x0 + 0.1, 0, 0), on(x1 - 0.1, 0, 0), on(x1 - 0.1, long, 0), on(x0 + 0.1, long, 0)], n);
+      for (const x of [x0 + 2.4, x1 - 2.4]) catches.push({ type: 'cap', a: P(x - 0.9, lip, dz), b: P(x + 0.9, lip, dz), r: 0.24, col: RIM, o: { spec: 0.7, noCast: true } }); // its hinges
+      catches.push({ type: 'cap', a: P(cx - 0.8, y1 + 0.6, z1 + 0.35), b: P(cx + 0.8, y1 + 0.6, z1 + 0.35), r: 0.26, col: RIM, o: { spec: 0.7, noCast: true } }, // the latch, and the tab on the door that goes under it
+        { type: 'cap', a: on(cx - 0.5, long - 0.6, 0.3), b: on(cx + 0.5, long - 0.6, 0.3), r: 0.22, col: RIM, o: { spec: 0.7, noCast: true } });
+    } else {
+      // the door slides sideways, in a rail along the strip under it and one along the strip over it (only drawn): pushed open
+      // to the right. What holds it shut are two magnets on its own left edge, so they go where it goes
+      put(across(dx, dx + w, lip - 0.4, y1 + 0.4, dz), Z);
+      for (const y of [lip - 0.6, y1]) rails.push({ pts: across(x0, x1, y, y + 0.6, dz + 0.3), n: Z });
+      for (const y of [lip + 1.2, y1 - 1.2]) catches.push(YS.magnet(P(dx + 0.9, y, dz + 0.42), Z));
+    }
     const top0 = y0 + T + soil, solids = [
       ...list.map(({ pts, n }) => board(pts, n, T / 2, { o: { clear: true } })),
       { type: 'box', min: [x0 + 0.16, y0 + T, z0 + 0.16], max: [x1 - 0.16, top0, z1 - 0.16], col: SOIL, o: { spec: 0.02 } },
     ];
     const wild = n => { const v = Math.sin(n * 12.9898 + cx) * 43758.5453; return v - Math.floor(v); };
-    const decor = [...sheets(list, dots),
+    const decor = [...sheets([...list, ...rails], dots),
       ...Array.from({ length: 26 }, (_, i) => { const s = 0.12 + 0.2 * wild(i), x = x0 + 0.7 + (w - 1.4) * wild(i + 50), z = z0 + 0.7 + (d - 1.4) * wild(i + 90); return { type: 'rbox', c: [x, top0 + 0.05, z], h: [s, 0.09, s * 0.7], a: i, col: i % 3 ? CRUMB : BARK, o: { spec: 0.02, noCast: true } }; }),
-      ...[lip + 1.2, y1 - 1.2].map(y => YS.magnet(P(x1 - 0.8, y, z1 + 0.2), Z))];
+      ...catches];
     // the way out, for robots (roam.js)
-    const exit = { inside: p => p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y0 + h + roof && p[2] > z0 && p[2] < z1 + 0.6, out: [cx, y0 + lip + 1, z1 + 3] };
+    const exit = { inside: p => p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y0 + h + roof && p[2] > z0 && p[2] < z1 + 0.6, out: [drop ? cx : x0 + slide / 2, y0 + lip + 1, z1 + 3] };
     return { solids, decor, exit, soil: top0, at: (x, y, z) => [cx + x, top0 + y, cz + z] };
   };
 
