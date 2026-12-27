@@ -49,7 +49,7 @@
     const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
     const roomLumps = g.batch(S.scenery, 150);
     S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
-    g.wall = KIT.wall || null;
+    g.rooms = YS.roomsOf(KIT.air);
     S.fanItems = fan => fan ? fan.shapes().flatMap(S.shape) : [];
     S.fan = fan => g.drawAll(S.fanItems(fan));
     // the lamp's glass bowl, over everything else: only the sides that face the camera, so it is one even pane, and a

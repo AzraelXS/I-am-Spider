@@ -4,6 +4,7 @@
 (function (YS) {
   const { add, sub, mul, dot, cross, norm, lerp, nmat } = YS.math;
 
+  const DOORS = 4; // the most doorways out of a lamp's room the shader looks at
   // vO: the vertex in the part's own frame, scaled to world size, so glitter flakes stick to the part as it moves
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
   // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. vS2: in the lamp's map (a perspective one,
@@ -25,13 +26,16 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
   // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
   // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
-  // uDoor: a wall across x with a doorway in it (g.wall): x, the doorway's z from and to, its top. A lamp's light that would
-  // have to go through the wall is none, without looking in its shadow map
+  // uCell, uDoors (and 2, the second lamp's): the room a lamp is in (x from, to, z from, to) and the doorways out of it
+  // (g.rooms): where the wall is, the hole from and to along it, its top (below 0: a wall across z). A point out of
+  // the room is lit only if the way to the lamp goes through one of them, without looking in the shadow map
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
   const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
-uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uDoor;
+uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uCell,uCell2,uDoors[${DOORS}],uDoors2[${DOORS}];
+bool walled(vec4 c,vec4 D[${DOORS}],vec3 p){if(vW.x>=c.x&&vW.x<=c.y&&vW.z>=c.z&&vW.z<=c.w)return false;
+for(int i=0;i<${DOORS};i++){vec4 d=D[i];bool z=d.w<0.;float w=z?vW.z:vW.x,q=(d.x-w)/((z?p.z:p.x)-w);if(q>0.&&q<1.){vec3 e=mix(vW,p,q);float a=z?e.x:e.z;if(a>d.y&&a<d.z&&e.y<abs(d.w))return false;}}return true;}
 float occl(vec3 n){float a=1.;for(int i=0;i<24;i++){if(float(i)>=uAON)break;vec3 r=uAO[i].xyz-vW;float l=length(r),R=uAO[i].w;
 a*=1.-uAOK*clamp(max(dot(n,r/l),0.)*R*R/(l*l),0.,1.);}return a;}
 float pcf(highp sampler2D m,vec3 s,vec4 I){vec2 t=s.xy/I.x-.5,f=fract(t),b=(floor(t)+.5)*I.x;float z=s.z-I.z,a=0.;
@@ -41,9 +45,9 @@ float sun(){float k=1.,w=0.;
 if(uSI0.w>.5){vec2 e=min(vS0.xy,1.-vS0.xy);w=clamp(min(e.x,e.y)*14.,0.,1.)*step(vS0.z,1.);if(w>0.)k=pcf(uSM0,vS0,uSI0);}
 if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&vS1.z<1.)c=pcf(uSM1,vS1,uSI1);k=mix(c,k,w);}
 return k;}
-vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
+vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,bool W,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
 vec3 lv=P.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(K.y,K.z,lv.y);if(ln*cone<=0.)return vec3(0.);
-float q=(uDoor.x-vW.x)/(P.x-vW.x);if(q>0.&&q<1.){vec3 e=mix(vW,P.xyz,q);if(e.z<uDoor.y||e.z>uDoor.z||e.y>uDoor.w)return vec3(0.);}
+if(W)return vec3(0.);
 float k=1.;if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
 float a=cone*k/(1.+ld*ld/(K.x*K.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return C*ln*a;}
 vec3 h3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
@@ -55,7 +59,7 @@ if(uChk>5.5){b*=mix(.93,1.,mod(floor(q.x/S),2.));}else{float c=mod(floor(q.x/S)+
 if(uChk>1.5&&uChk<2.5){if(vW.y<-.05){b*=.32;}else if(n.y>.5){float g=length(vW.xz-uGreen.xy);if(g<uGreen.z){b*=1.18;}else{b*=mix(.9,1.,mod(floor(vW.z*.25),2.));}}}
 float ao=min(uAON>0.?occl(n):1.,uSA.w>0.?1.-uSA.w*(1.-texture2D(uSM3,gl_FragCoord.xy*uSB.xy).r):1.);
 float d=max(dot(n,-uL),0.);float sh=d>0.?sun():1.;d*=uFill*ao+(1.-uFill)*sh;float hemi=.5+.5*n.y;
-vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,l2);ls+=l2;
+vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,walled(uCell,uDoors,uLP.xyz),ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,walled(uCell2,uDoors2,uLP2.xyz),l2);ls+=l2;
 vec3 lit=(vec3(.16,.2,.28)+hemi*vec3(.22,.24,.27))*ao+d*vec3(1.,.93,.82)*.8+lmp;
 vec3 h=normalize(v-uL);float nv=max(dot(n,v),0.);float fr=pow(1.-nv,3.);
 float sp=pow(max(dot(n,h),0.),36.)*sh+ls*.6;vec3 r=reflect(-v,n);
@@ -155,7 +159,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
     const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uDoor', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     const aP = 0, aN = 1, aC = 2; // (aC: a colour in the mesh, times uC: g.batch; white for every other mesh)
     gl.vertexAttrib3f(aC, 1, 1, 1);
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
@@ -193,22 +197,58 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       }
       if (!again) g.drawn++; return false;
     };
-    // ---- walls: g.wall = {x: [from, to], z: [from, to], top, in: {y: [from, to], z: [from, to]}}: a wall across x with a doorway
-    // in it, the only way to see from one side to the other (null: none). in: how far it reaches; a camera out past that
-    // sees round it, so nothing is left out. What lies wholly beyond it, and not in sight through the doorway, isn't drawn
-    g.wall = null;
-    let far = null; // for this camera: {past(lo, hi): wholly beyond?, F: the doorway's four sides as planes, from the eye}
-    const through = eye => {
-      const w = g.wall; if (!w || eye[1] < w.in.y[0] || eye[1] > w.in.y[1] || eye[2] < w.in.z[0] || eye[2] > w.in.z[1]) return null;
-      const right = eye[0] > w.x[1] + 0.01; if (!right && eye[0] >= w.x[0] - 0.01) return null; // (in the doorway: both rooms)
-      const x = right ? w.x[1] : w.x[0], c = [[w.in.y[0], w.z[0]], [w.in.y[0], w.z[1]], [w.top, w.z[1]], [w.top, w.z[0]]].map(([y, z]) => [x, y, z]), mid = lerp(c[0], c[2], 0.5);
-      const F = c.map((a, i) => { let n = cross(sub(a, eye), sub(c[(i + 1) % 4], eye)); if (dot(n, sub(mid, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; });
-      return { F, past: right ? (lo, hi) => hi <= w.x[0] : lo => lo >= w.x[1] };
+    // ---- rooms: g.rooms = {cells: [{min, max}, ...], doors: [{rooms: [i, j], axis, at: [from, to], across: [from, to], y: [from,
+    // to]}, ...]} (null: none). cells: the box of each room, out to the middle of the walls it shares and past its outer ones,
+    // so all that belongs to a room is in its cell (or partly: a doorway's frame is in two). doors: the only holes from one
+    // to another, each through a wall across x (axis 0) or z (axis 2), at: where along that the wall is, across: from where
+    // to where along the other the hole goes. From the room the camera is in, it looks through each doorway in sight, and
+    // through those of the rooms beyond; what is in none of the rooms it can see, or not in sight through the doorways on
+    // the way there, isn't drawn. A camera in no cell sees everything. (Nothing else may join rooms: a hatch is a door too)
+    g.rooms = null;
+    let seen = null; // for this camera: for each room, the ways it is seen: each a list of planes, from the eye through the doorways' sides
+    const holeOf = (d, v) => { const o = 2 - d.axis, p = (a, y) => { const q = [0, y, 0]; q[d.axis] = v; q[o] = a; return q; }; return [p(d.across[0], d.y[0]), p(d.across[1], d.y[0]), p(d.across[1], d.y[1]), p(d.across[0], d.y[1])]; };
+    const inCell = (c, p) => [0, 1, 2].every(k => p[k] >= c.min[k] && p[k] <= c.max[k]);
+    const looks = (eye, F) => { // (F: the camera's own sides)
+      const R = g.rooms; if (!R) return null;
+      const out = R.cells.map(() => []); let any = false;
+      const into = (r, planes, been) => {
+        out[r].push(planes);
+        for (const d of R.doors) {
+          const a = d.rooms.indexOf(r); if (a < 0) continue;
+          const to = d.rooms[1 - a]; if (been.includes(to)) continue;
+          const mid = c => (c.min[d.axis] + c.max[d.axis]) / 2, up = mid(R.cells[to]) > mid(R.cells[r]), e = eye[d.axis]; // up: the next room is further along the axis
+          if (up ? e > d.at[1] + 0.01 : e < d.at[0] - 0.01) continue; // (it would be looking back)
+          if (e >= d.at[0] - 0.01 && e <= d.at[1] + 0.01) { into(to, planes, [...been, to]); continue; } // in the doorway itself
+          const near = holeOf(d, up ? d.at[0] : d.at[1]), end = holeOf(d, up ? d.at[1] : d.at[0]), all = [...near, ...end];
+          if ([...F, ...planes].some(p => all.every(q => p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] < 0))) continue; // out of sight
+          const c = lerp(near[0], near[2], 0.5);
+          into(to, [...planes, ...near.map((q, i) => { let n = cross(sub(q, eye), sub(near[(i + 1) % 4], eye)); if (dot(n, sub(c, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; })], [...been, to]);
+        }
+      };
+      R.cells.forEach((c, i) => { if (inCell(c, eye)) { any = true; into(i, [], [i]); } });
+      return any ? out : null;
     };
     const hidden = (mesh, m) => {
-      if (!far || !g.cull) return false;
-      const c = m[0] * mesh.c[0] + m[4] * mesh.c[1] + m[8] * mesh.c[2] + m[12], h = Math.abs(m[0]) * mesh.h[0] + Math.abs(m[4]) * mesh.h[1] + Math.abs(m[8]) * mesh.h[2];
-      return far.past(c - h, c + h) && outside(far.F, mesh, m, true);
+      if (!seen || !g.cull) return false;
+      const C = g.rooms.cells, c = mesh.c, h = mesh.h; let homeless = true;
+      const at = k => m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k], half = k => Math.abs(m[k]) * h[0] + Math.abs(m[4 + k]) * h[1] + Math.abs(m[8 + k]) * h[2];
+      const x = at(0), z = at(2), ex = half(0) - 1e-3, ez = half(2) - 1e-3; // (a thousandth in: one that only touches a cell isn't in it)
+      for (let i = 0; i < C.length; i++) {
+        if (x + ex < C[i].min[0] || x - ex > C[i].max[0] || z + ez < C[i].min[2] || z - ez > C[i].max[2]) continue;
+        homeless = false;
+        for (const planes of seen[i]) if (!planes.length || !outside(planes, mesh, m, true)) return false;
+      }
+      if (homeless) return false;
+      g.drawn--; g.skipped++; return true; // (outside() had counted it in)
+    };
+    // which way a lamp's light can leave its room, for the shader: its cell's sides, and the doorways out of it (2 cm to
+    // spare, for the soft edges of its shadow). More than DOORS of them, or a lamp in no cell: it isn't held back
+    const NONE = [1e9, 1, 0, 1];
+    const waysOut = l => {
+      const R = g.rooms, i = R && g.sun.tried ? R.cells.findIndex(c => inCell(c, l.p)) : -1, D = i < 0 ? [] : R.doors.filter(d => d.rooms.includes(i)); // (without shadow maps light goes through walls)
+      if (i < 0 || D.length > DOORS) return { cell: [-1e9, 1e9, -1e9, 1e9], doors: Array(DOORS).fill(NONE).flat() };
+      const c = R.cells[i];
+      return { cell: [c.min[0], c.max[0], c.min[2], c.max[2]], doors: Array.from({ length: DOORS }, (_, k) => { const d = D[k]; return d ? [(d.at[0] + d.at[1]) / 2, d.across[0] - 2, d.across[1] + 2, (d.y[1] + 2) * (d.axis ? -1 : 1)] : NONE; }).flat() };
     };
     // ---- merging: draw items that never move, glued into a few big ones for the depth passes (shadow maps, g.viewDepth),
     // which need only their shape: each draw costs the processor far more than its triangles cost the GPU. Not for the
@@ -280,9 +320,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       gl.clearColor(g.fog[0], g.fog[1], g.fog[2], 1); gl.clearStencil(0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      view = sides(cam.VP); far = through(cam.eye);
-      const wl = g.wall && g.sun.tried ? g.wall : null; // (2 cm to spare, for the soft edges of its shadow. Without shadow maps light goes through walls)
-      gl.uniform4fv(U.uDoor, wl ? [(wl.x[0] + wl.x[1]) / 2, wl.z[0] - 2, wl.z[1] + 2, wl.top + 2] : [1e9, 0, 0, 0]);
+      view = sides(cam.VP); seen = looks(cam.eye, view);
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
       const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
@@ -299,6 +337,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       if (oc.length) gl.uniform4fv(U.uAO, oc.flat());
       for (const [l, x] of [[g.lamp, ''], [g.lamp2, '2']]) {
         gl.uniform3fv(U['uLC' + x], l ? l.c : [0, 0, 0]); if (!l) continue;
+        const w = waysOut(l); gl.uniform4fv(U['uCell' + x], w.cell); gl.uniform4fv(U['uDoors' + x], w.doors);
         gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
       }
     };
@@ -519,7 +558,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
       if (!A.d || !A.a || !A.b) return;
-      A.d.VP = cam.VP; A.d.far = cam.far; far = through(cam.eye); A.d.draw(items, [...cam.eye, 1 / cam.far], hidden);
+      A.d.VP = cam.VP; A.d.far = cam.far; seen = looks(cam.eye, sides(cam.VP)); A.d.draw(items, [...cam.eye, 1 / cam.far], hidden);
       const B = cam.basis, ty = Math.tan(cam.fov / 2);
       pass(AOP, A.a, u => {
         gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uX, B.x); gl.uniform3fv(u.uY, B.y); gl.uniform3fv(u.uZ, B.z);

@@ -944,6 +944,7 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 (function (YS) {
   const { add, sub, mul, dot, cross, norm, lerp, nmat } = YS.math;
 
+  const DOORS = 4; // the most doorways out of a lamp's room the shader looks at
   // vO: the vertex in the part's own frame, scaled to world size, so glitter flakes stick to the part as it moves
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
   // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. vS2: in the lamp's map (a perspective one,
@@ -965,13 +966,16 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
   // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
   // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
-  // uDoor: a wall across x with a doorway in it (g.wall): x, the doorway's z from and to, its top. A lamp's light that would
-  // have to go through the wall is none, without looking in its shadow map
+  // uCell, uDoors (and 2, the second lamp's): the room a lamp is in (x from, to, z from, to) and the doorways out of it
+  // (g.rooms): where the wall is, the hole from and to along it, its top (below 0: a wall across z). A point out of
+  // the room is lit only if the way to the lamp goes through one of them, without looking in the shadow map
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
   const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
-uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uDoor;
+uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uCell,uCell2,uDoors[${DOORS}],uDoors2[${DOORS}];
+bool walled(vec4 c,vec4 D[${DOORS}],vec3 p){if(vW.x>=c.x&&vW.x<=c.y&&vW.z>=c.z&&vW.z<=c.w)return false;
+for(int i=0;i<${DOORS};i++){vec4 d=D[i];bool z=d.w<0.;float w=z?vW.z:vW.x,q=(d.x-w)/((z?p.z:p.x)-w);if(q>0.&&q<1.){vec3 e=mix(vW,p,q);float a=z?e.x:e.z;if(a>d.y&&a<d.z&&e.y<abs(d.w))return false;}}return true;}
 float occl(vec3 n){float a=1.;for(int i=0;i<24;i++){if(float(i)>=uAON)break;vec3 r=uAO[i].xyz-vW;float l=length(r),R=uAO[i].w;
 a*=1.-uAOK*clamp(max(dot(n,r/l),0.)*R*R/(l*l),0.,1.);}return a;}
 float pcf(highp sampler2D m,vec3 s,vec4 I){vec2 t=s.xy/I.x-.5,f=fract(t),b=(floor(t)+.5)*I.x;float z=s.z-I.z,a=0.;
@@ -981,9 +985,9 @@ float sun(){float k=1.,w=0.;
 if(uSI0.w>.5){vec2 e=min(vS0.xy,1.-vS0.xy);w=clamp(min(e.x,e.y)*14.,0.,1.)*step(vS0.z,1.);if(w>0.)k=pcf(uSM0,vS0,uSI0);}
 if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&vS1.z<1.)c=pcf(uSM1,vS1,uSI1);k=mix(c,k,w);}
 return k;}
-vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
+vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,bool W,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
 vec3 lv=P.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(K.y,K.z,lv.y);if(ln*cone<=0.)return vec3(0.);
-float q=(uDoor.x-vW.x)/(P.x-vW.x);if(q>0.&&q<1.){vec3 e=mix(vW,P.xyz,q);if(e.z<uDoor.y||e.z>uDoor.z||e.y>uDoor.w)return vec3(0.);}
+if(W)return vec3(0.);
 float k=1.;if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
 float a=cone*k/(1.+ld*ld/(K.x*K.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return C*ln*a;}
 vec3 h3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
@@ -995,7 +999,7 @@ if(uChk>5.5){b*=mix(.93,1.,mod(floor(q.x/S),2.));}else{float c=mod(floor(q.x/S)+
 if(uChk>1.5&&uChk<2.5){if(vW.y<-.05){b*=.32;}else if(n.y>.5){float g=length(vW.xz-uGreen.xy);if(g<uGreen.z){b*=1.18;}else{b*=mix(.9,1.,mod(floor(vW.z*.25),2.));}}}
 float ao=min(uAON>0.?occl(n):1.,uSA.w>0.?1.-uSA.w*(1.-texture2D(uSM3,gl_FragCoord.xy*uSB.xy).r):1.);
 float d=max(dot(n,-uL),0.);float sh=d>0.?sun():1.;d*=uFill*ao+(1.-uFill)*sh;float hemi=.5+.5*n.y;
-vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,l2);ls+=l2;
+vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,walled(uCell,uDoors,uLP.xyz),ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,walled(uCell2,uDoors2,uLP2.xyz),l2);ls+=l2;
 vec3 lit=(vec3(.16,.2,.28)+hemi*vec3(.22,.24,.27))*ao+d*vec3(1.,.93,.82)*.8+lmp;
 vec3 h=normalize(v-uL);float nv=max(dot(n,v),0.);float fr=pow(1.-nv,3.);
 float sp=pow(max(dot(n,h),0.),36.)*sh+ls*.6;vec3 r=reflect(-v,n);
@@ -1095,7 +1099,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
     const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uDoor', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     const aP = 0, aN = 1, aC = 2; // (aC: a colour in the mesh, times uC: g.batch; white for every other mesh)
     gl.vertexAttrib3f(aC, 1, 1, 1);
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
@@ -1133,22 +1137,58 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       }
       if (!again) g.drawn++; return false;
     };
-    // ---- walls: g.wall = {x: [from, to], z: [from, to], top, in: {y: [from, to], z: [from, to]}}: a wall across x with a doorway
-    // in it, the only way to see from one side to the other (null: none). in: how far it reaches; a camera out past that
-    // sees round it, so nothing is left out. What lies wholly beyond it, and not in sight through the doorway, isn't drawn
-    g.wall = null;
-    let far = null; // for this camera: {past(lo, hi): wholly beyond?, F: the doorway's four sides as planes, from the eye}
-    const through = eye => {
-      const w = g.wall; if (!w || eye[1] < w.in.y[0] || eye[1] > w.in.y[1] || eye[2] < w.in.z[0] || eye[2] > w.in.z[1]) return null;
-      const right = eye[0] > w.x[1] + 0.01; if (!right && eye[0] >= w.x[0] - 0.01) return null; // (in the doorway: both rooms)
-      const x = right ? w.x[1] : w.x[0], c = [[w.in.y[0], w.z[0]], [w.in.y[0], w.z[1]], [w.top, w.z[1]], [w.top, w.z[0]]].map(([y, z]) => [x, y, z]), mid = lerp(c[0], c[2], 0.5);
-      const F = c.map((a, i) => { let n = cross(sub(a, eye), sub(c[(i + 1) % 4], eye)); if (dot(n, sub(mid, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; });
-      return { F, past: right ? (lo, hi) => hi <= w.x[0] : lo => lo >= w.x[1] };
+    // ---- rooms: g.rooms = {cells: [{min, max}, ...], doors: [{rooms: [i, j], axis, at: [from, to], across: [from, to], y: [from,
+    // to]}, ...]} (null: none). cells: the box of each room, out to the middle of the walls it shares and past its outer ones,
+    // so all that belongs to a room is in its cell (or partly: a doorway's frame is in two). doors: the only holes from one
+    // to another, each through a wall across x (axis 0) or z (axis 2), at: where along that the wall is, across: from where
+    // to where along the other the hole goes. From the room the camera is in, it looks through each doorway in sight, and
+    // through those of the rooms beyond; what is in none of the rooms it can see, or not in sight through the doorways on
+    // the way there, isn't drawn. A camera in no cell sees everything. (Nothing else may join rooms: a hatch is a door too)
+    g.rooms = null;
+    let seen = null; // for this camera: for each room, the ways it is seen: each a list of planes, from the eye through the doorways' sides
+    const holeOf = (d, v) => { const o = 2 - d.axis, p = (a, y) => { const q = [0, y, 0]; q[d.axis] = v; q[o] = a; return q; }; return [p(d.across[0], d.y[0]), p(d.across[1], d.y[0]), p(d.across[1], d.y[1]), p(d.across[0], d.y[1])]; };
+    const inCell = (c, p) => [0, 1, 2].every(k => p[k] >= c.min[k] && p[k] <= c.max[k]);
+    const looks = (eye, F) => { // (F: the camera's own sides)
+      const R = g.rooms; if (!R) return null;
+      const out = R.cells.map(() => []); let any = false;
+      const into = (r, planes, been) => {
+        out[r].push(planes);
+        for (const d of R.doors) {
+          const a = d.rooms.indexOf(r); if (a < 0) continue;
+          const to = d.rooms[1 - a]; if (been.includes(to)) continue;
+          const mid = c => (c.min[d.axis] + c.max[d.axis]) / 2, up = mid(R.cells[to]) > mid(R.cells[r]), e = eye[d.axis]; // up: the next room is further along the axis
+          if (up ? e > d.at[1] + 0.01 : e < d.at[0] - 0.01) continue; // (it would be looking back)
+          if (e >= d.at[0] - 0.01 && e <= d.at[1] + 0.01) { into(to, planes, [...been, to]); continue; } // in the doorway itself
+          const near = holeOf(d, up ? d.at[0] : d.at[1]), end = holeOf(d, up ? d.at[1] : d.at[0]), all = [...near, ...end];
+          if ([...F, ...planes].some(p => all.every(q => p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] < 0))) continue; // out of sight
+          const c = lerp(near[0], near[2], 0.5);
+          into(to, [...planes, ...near.map((q, i) => { let n = cross(sub(q, eye), sub(near[(i + 1) % 4], eye)); if (dot(n, sub(c, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; })], [...been, to]);
+        }
+      };
+      R.cells.forEach((c, i) => { if (inCell(c, eye)) { any = true; into(i, [], [i]); } });
+      return any ? out : null;
     };
     const hidden = (mesh, m) => {
-      if (!far || !g.cull) return false;
-      const c = m[0] * mesh.c[0] + m[4] * mesh.c[1] + m[8] * mesh.c[2] + m[12], h = Math.abs(m[0]) * mesh.h[0] + Math.abs(m[4]) * mesh.h[1] + Math.abs(m[8]) * mesh.h[2];
-      return far.past(c - h, c + h) && outside(far.F, mesh, m, true);
+      if (!seen || !g.cull) return false;
+      const C = g.rooms.cells, c = mesh.c, h = mesh.h; let homeless = true;
+      const at = k => m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k], half = k => Math.abs(m[k]) * h[0] + Math.abs(m[4 + k]) * h[1] + Math.abs(m[8 + k]) * h[2];
+      const x = at(0), z = at(2), ex = half(0) - 1e-3, ez = half(2) - 1e-3; // (a thousandth in: one that only touches a cell isn't in it)
+      for (let i = 0; i < C.length; i++) {
+        if (x + ex < C[i].min[0] || x - ex > C[i].max[0] || z + ez < C[i].min[2] || z - ez > C[i].max[2]) continue;
+        homeless = false;
+        for (const planes of seen[i]) if (!planes.length || !outside(planes, mesh, m, true)) return false;
+      }
+      if (homeless) return false;
+      g.drawn--; g.skipped++; return true; // (outside() had counted it in)
+    };
+    // which way a lamp's light can leave its room, for the shader: its cell's sides, and the doorways out of it (2 cm to
+    // spare, for the soft edges of its shadow). More than DOORS of them, or a lamp in no cell: it isn't held back
+    const NONE = [1e9, 1, 0, 1];
+    const waysOut = l => {
+      const R = g.rooms, i = R && g.sun.tried ? R.cells.findIndex(c => inCell(c, l.p)) : -1, D = i < 0 ? [] : R.doors.filter(d => d.rooms.includes(i)); // (without shadow maps light goes through walls)
+      if (i < 0 || D.length > DOORS) return { cell: [-1e9, 1e9, -1e9, 1e9], doors: Array(DOORS).fill(NONE).flat() };
+      const c = R.cells[i];
+      return { cell: [c.min[0], c.max[0], c.min[2], c.max[2]], doors: Array.from({ length: DOORS }, (_, k) => { const d = D[k]; return d ? [(d.at[0] + d.at[1]) / 2, d.across[0] - 2, d.across[1] + 2, (d.y[1] + 2) * (d.axis ? -1 : 1)] : NONE; }).flat() };
     };
     // ---- merging: draw items that never move, glued into a few big ones for the depth passes (shadow maps, g.viewDepth),
     // which need only their shape: each draw costs the processor far more than its triangles cost the GPU. Not for the
@@ -1220,9 +1260,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       gl.clearColor(g.fog[0], g.fog[1], g.fog[2], 1); gl.clearStencil(0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      view = sides(cam.VP); far = through(cam.eye);
-      const wl = g.wall && g.sun.tried ? g.wall : null; // (2 cm to spare, for the soft edges of its shadow. Without shadow maps light goes through walls)
-      gl.uniform4fv(U.uDoor, wl ? [(wl.x[0] + wl.x[1]) / 2, wl.z[0] - 2, wl.z[1] + 2, wl.top + 2] : [1e9, 0, 0, 0]);
+      view = sides(cam.VP); seen = looks(cam.eye, view);
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
       const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
@@ -1239,6 +1277,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       if (oc.length) gl.uniform4fv(U.uAO, oc.flat());
       for (const [l, x] of [[g.lamp, ''], [g.lamp2, '2']]) {
         gl.uniform3fv(U['uLC' + x], l ? l.c : [0, 0, 0]); if (!l) continue;
+        const w = waysOut(l); gl.uniform4fv(U['uCell' + x], w.cell); gl.uniform4fv(U['uDoors' + x], w.doors);
         gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
       }
     };
@@ -1459,7 +1498,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
       if (!A.d || !A.a || !A.b) return;
-      A.d.VP = cam.VP; A.d.far = cam.far; far = through(cam.eye); A.d.draw(items, [...cam.eye, 1 / cam.far], hidden);
+      A.d.VP = cam.VP; A.d.far = cam.far; seen = looks(cam.eye, sides(cam.VP)); A.d.draw(items, [...cam.eye, 1 / cam.far], hidden);
       const B = cam.basis, ty = Math.tan(cam.fov / 2);
       pass(AOP, A.a, u => {
         gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uX, B.x); gl.uniform3fv(u.uY, B.y); gl.uniform3fv(u.uZ, B.z);
@@ -3773,6 +3812,9 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
 // climb · places: the levels of the game ("places" in the code: a level is what the robot gym calls its practice steps).
 //   YS.PLACES[id]      every place, by id: a place's file adds itself (kitchen.js)
 //   YS.roomOf(air, p)  which of a place's rooms p is in (or nearest): an index into air.rooms, or 0
+//   YS.roomsOf(air)    its rooms and doorways as the renderer wants them (gfx.js g.rooms), or null
+//   YS.steps(air, i, j)  how many doorways from room i to room j (Infinity: no way)
+//   YS.way(air, i, j)  the doors to go through, in order: [{door, from: which side of it (0 or 1)}, ...], or null
 //   YS.place(id)       the place called that; the kitchen when there's no such one, or none is asked for
 // A place is plain data. What it must have:
 //   id, name           'kitchen': in links, rooms and recordings; and in words ("The kitchen is full!")
@@ -3780,7 +3822,10 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
 //   start, spot        where spiders begin (each in its own spot along x), and in words ("Back on the counter")
 //   air                where flies fly: {min, max, mid (somewhere always clear), top (no landing above this)}. A place of
 //                      several rooms has {rooms: [one of those each, with a name], doors: [{rooms: [i, j], at: [a point
-//                      just inside each]}], flies: how many}
+//                      just inside each], hole}], flies: how many}. So that what walls hide isn't drawn, each room also has a
+//                      cell: {min, max}, its box out to the middle of the walls it shares and past its outer ones, and each
+//                      door a hole: {axis: 0 (through a wall across x) or 2 (z), at: [from, to] along that, across: [from, to]
+//                      along the other, y: [from, to]}. Any number of rooms and doors, all on one floor
 //   lures              places flies are drawn to (flies.js), or []
 //   sun, haze          the way the sunlight goes, and the air: {fog, fogK} (gfx.js)
 // What it may have (match.js, scene.js and the rest do without any it hasn't):
@@ -3792,7 +3837,6 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)
 //   lantern            a second light, always on: {p, c, reach, cone, simple, half, far} (scene.js; gfx.js g.lamp2). Only drawn: robots
 //                      don't sense it as a light
-//   wall               a wall across x between two rooms, and its doorway (gfx.js g.wall): what it hides isn't drawn
 //   cooker             a hob, its rings (solids with o.burner) and its switch (cooker.js)
 //   kettle             needs the cooker: it fires spiders out while the hob is on (kettle.js, match.js)
 //   mug                a coffee bath (mug.js)
@@ -3803,6 +3847,23 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     let best = 0, bd = Infinity;
     (air.rooms || []).forEach((r, i) => { const d = Math.hypot(...p.map((v, a) => Math.max(r.min[a] - v, v - r.max[a], 0))); if (d < bd) { bd = d; best = i; } });
     return best;
+  };
+  YS.roomsOf = air => {
+    const { rooms, doors } = air;
+    return rooms && doors && rooms.every(r => r.cell) && doors.every(d => d.hole) ? { cells: rooms.map(r => r.cell), doors: doors.map(d => ({ rooms: d.rooms, ...d.hole })) } : null;
+  };
+  YS.way = (air, i, j) => { // (breadth first: the fewest doorways)
+    const from = { [i]: [] }, list = [i];
+    for (const r of list) {
+      if (r === j) return from[r];
+      for (const door of air.doors || []) { const a = door.rooms.indexOf(r), to = door.rooms[1 - a]; if (a >= 0 && !from[to]) { from[to] = [...from[r], { door, from: a }]; list.push(to); } }
+    }
+    return null;
+  };
+  const far = new WeakMap(); // (asked every time a fly makes up its mind: worked out once)
+  YS.steps = (air, i, j) => {
+    if (!far.has(air)) far.set(air, air.rooms.map((_, a) => air.rooms.map((_, b) => { const w = YS.way(air, a, b); return w ? w.length : Infinity; })));
+    return far.get(air)[i][j];
   };
   YS.place = id => YS.PLACES[id] || YS.PLACES[HOME];
 })(globalThis.YS = globalThis.YS || {});
@@ -4177,10 +4238,9 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
     // its shadow map takes in: the whole floor, and the walls to a little over a metre up
     lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 },
-    wall: { x: [X1, -210], z: DOOR.z, top: DOOR.top, in: { y: [0, H], z: [Z0, Z1] } }, // the shared wall: what is behind it isn't drawn
     air: {
-      flies: 14, rooms: [{ ...K.air, name: 'kitchen' }, { name: 'living room', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
-      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]] }], // each room's side of the doorway
+      flies: 14, rooms: [{ ...K.air, name: 'kitchen', cell: { min: [HALF, -W, -170], max: [225, H + W, Z1 + W] } }, { name: 'living room', cell: { min: [X0 - W, -W, Z0 - W], max: [HALF, H + W, Z1 + W] }, min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
+      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]], hole: { axis: 0, at: [X1, -210], across: DOOR.z, y: [0, DOOR.top] } }], // each room's side of the doorway, and the hole itself
     },
   };
 })(globalThis.YS = globalThis.YS || {});
@@ -4627,7 +4687,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
   // near.pace: how fast they fly (1; less to practise on). A fly with .calm never notices a spider, one with .wary
   // (0..1) notices it only that much nearer (practice again: env.js)
   // AIR: where they fly (a place's air, places.js): one room, or several joined by doors. In several, each fly keeps to
-  // the room it is in, and now and then goes through a door to another: sooner when that's where the spiders are
+  // the room it is in, and now and then goes through a door to another: sooner when that's the way to where the spiders are
   YS.Flies = function (sdf, AIR, rnd = Math.random, lures = [], near = {}) {
     const list = [], pace = near.pace || 1, CRUISE = F.CRUISE * pace, FLEE = F.FLEE * pace;
     const inBox = b => b.min.map((lo, a) => lo + rnd() * (b.max[a] - lo));
@@ -4681,8 +4741,8 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     const newGoal = fl => { fl.path = (ROOMS && toDoor(fl)) || null; fl.goal = fl.path ? fl.path.shift() : wander(fl.p); fl.best = Infinity; fl.stuckT = 0; };
     function toDoor(fl) {
       const here = roomAt(fl.p), doors = AIR.doors.filter(d => d.rooms.includes(here)); if (!doors.length) return null;
-      const d = doors[Math.floor(rnd() * doors.length)], a = d.rooms.indexOf(here), hunted = i => spiders0.some(s => roomAt(s.p) === i);
-      return rnd() < (!hunted(here) && hunted(d.rooms[1 - a]) ? FOLLOW : STRAY) ? [d.at[a], d.at[1 - a]] : null;
+      const d = doors[Math.floor(rnd() * doors.length)], a = d.rooms.indexOf(here), hunt = i => Math.min(...spiders0.map(s => YS.steps(AIR, i, roomAt(s.p)))); // how many doorways from the nearest spider
+      return rnd() < (hunt(d.rooms[1 - a]) < hunt(here) ? FOLLOW : STRAY) ? [d.at[a], d.at[1 - a]] : null;
     }
 
     const along = (s, p) => { const ab = sub(s.b, s.a); return clamp(dot(sub(p, s.a), ab) / dot(ab, ab), 0, 1); };
@@ -6623,7 +6683,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
   const { add, sub, mul, dot, cross, len, norm, clamp } = YS.math, { flat, rot } = YS.climbMath;
   const AFTER = 3, HUNT = 20, SNACK = 8; // s its person is gone before it follows; with a fly in view it hunts on till HUNT; and flies in a pounce's reach may hold it up SNACK s
   const IN = 40, FLOOR = 3.5;            // cm past the doorway it goes; no higher than this is the floor (a rug, a lamp's foot)
-  const STUCK = 5, TOO_LONG = 150, REST = 20; // s getting nowhere before a leap; s before giving up, and then before trying again
+  const STUCK = 5, TOO_LONG = 150, REST = 20; // s getting nowhere before a leap; s before giving up (for each doorway on the way), and then before trying again
 
   // ---- the map: the floor in squares of CELL cm, and from each how many steps it is to `goal` ([x, z]), round whatever
   // stands on it. By the boxes round the solids (made once for each place and goal: about a hundredth of a second) ----
@@ -6633,10 +6693,14 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     const inside = (p, i) => { const r = AIR.rooms[i]; return p[0] > r.min[0] && p[0] < r.max[0] && p[2] > r.min[2] && p[2] < r.max[2]; };
     let away = 0, snack = 0, friendIn = null, trip = null, rest = 0; // trip: { goal, map, to, t, edge, best, bestT, leaps }
     const R = { get going() { return !!trip; }, reset() { trip = null; away = snack = 0; } };
-    function set(here) { // the way to the room its person is in: the door that leads there (one doorway away)
-      const door = AIR.doors.find(x => x.rooms.includes(here) && x.rooms.includes(friendIn)); if (!door) return null;
-      const a = door.rooms.indexOf(here), from = door.at[a], to = door.at[1 - a], u = norm(sub(to, from)), g = add(to, mul(u, IN));
-      return { goal: [g[0], g[2]], map: YS.ClimbRoam.map(match.place, sdf, [g[0], g[2]]), to: friendIn, t: 0, edge: null, best: Infinity, bestT: 0, leaps: 0 };
+    function set(here) { // the way to the room its person is in: a little way in by the last of the doors that lead there (the map knows the way to it)
+      const way = YS.way(AIR, here, friendIn); if (!way || !way.length) return null;
+      const { door, from: a } = way[way.length - 1], from = door.at[a], to = door.at[1 - a], u = norm(sub(to, from)); let goal, map;
+      for (let far = IN; far >= 0; far -= 10) { // (something standing there: nearer the door)
+        const g = add(to, mul(u, far)); goal = [g[0], g[2]]; map = YS.ClimbRoam.map(match.place, sdf, goal);
+        if (map.steps(from) > 0) break; // (there is a way to it)
+      }
+      return { goal, map, to: friendIn, long: TOO_LONG * way.length, t: 0, edge: null, best: Infinity, bestT: 0, leaps: 0 };
     }
     // walk along w (world, laid on the surface), turning to face it a little at a time
     const walk = (w, k = 1) => {
@@ -6679,11 +6743,11 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
         if (!(trip = set(here))) return null;
         snack = 0;
       }
-      if (friendIn !== trip.to) { R.reset(); return null; } // (they've come back)
+      if (friendIn !== trip.to) { R.reset(); return null; } // (they've come back, or gone on to another)
       if (d.charge >= 0 || heat > 0.05) return null;       // (a leap under way, hot feet: those first)
       const p = sp.p, off = [trip.goal[0] - p[0], 0, trip.goal[1] - p[2]];
       if (here === trip.to && p[1] < FLOOR && len(off) < 12) { R.reset(); return null; }     // there
-      if ((trip.t += dt) > TOO_LONG) { R.reset(); rest = REST; return null; }
+      if ((trip.t += dt) > trip.long) { R.reset(); rest = REST; return null; }
       if (prey && prey.dist < YS.ClimbPounce.REACH && snack < SNACK) { snack += dt; return null; }
       const still = { x: 0, y: 0, sneak: false }, toGoal = norm(off);
       if (sp.hanging()) return { ...still, y: -1 }; // down its line
@@ -7662,7 +7726,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
     const roomLumps = g.batch(S.scenery, 150);
     S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
-    g.wall = KIT.wall || null;
+    g.rooms = YS.roomsOf(KIT.air);
     S.fanItems = fan => fan ? fan.shapes().flatMap(S.shape) : [];
     S.fan = fan => g.drawAll(S.fanItems(fan));
     // the lamp's glass bowl, over everything else: only the sides that face the camera, so it is one even pane, and a

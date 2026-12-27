@@ -16,7 +16,7 @@ engine/              shared code, stitched into every game in the order listed i
   spider.js          YS.Spider: the creature (poses, gait, tone/stun, self-righting, wander, vision + obstacle avoidance, climbing, goTo, lookAt, launch)
   web.js             YS.Web: springy polar net pinned at the rim; anything landing on it sinks in and bounces
   prop.js            YS.Prop: small rigid objects (snacks...) to grab, throw, carry kinematically, hide
-  gfx.js             YS.Gfx: raw WebGL1 renderer, generated meshes, paint finishes + env cube map, palette, planar shadows, shadow maps, frustum culling, g.merge (still scenery glued together for the depth passes), g.batch (the same for the picture), g.wall, decor rocks
+  gfx.js             YS.Gfx: raw WebGL1 renderer, generated meshes, paint finishes + env cube map, palette, planar shadows, shadow maps, frustum culling, g.merge (still scenery glued together for the depth passes), g.batch (the same for the picture), g.rooms (what walls hide isn't drawn), decor rocks
   spiderView.js      YS.spiderShape (the jumping-spider body: boxy carapace stations, face, eyes, mouth, abdomen) and
                      YS.spiderMeshes (its lofted meshes); YS.spiderParts: the plain robot look (replaced by look.js below)
   camera.js          YS.Camera: smoothed follow rig, shake, project/ray/planePoint; YS.orbit helper
@@ -268,8 +268,8 @@ exactly the game a person does:
 - **roam.js** `YS.ClimbRoam(driver, match, pounce)`: the instinct that brings a robot, scripted or learned, along when its
   person (this page's player) has been in another room for 3 s (20 s if it has a fly in view). It gets down to the floor, follows
   a map of the floor through the doorway and 40 cm in, then hands back; a fly in pouncing reach may hold it up 8 s in all.
-  Not learned, and `null` in a place of one room, so the gym and the closed kitchen don't have it. It knows the way
-  through one doorway: a room two doors away needs a route through `air.doors`.
+  Not learned, and `null` in a place of one room, so the gym and the closed kitchen don't have it. Any number of
+  doorways away: `YS.way(air, i, j)` picks the doors (the fewest), and the floor's map finds the way to the last one.
 - **bots.js** `YS.BotPilot(driver, match, {level})`: the scripted hunter (snap round to movement, look, stalk,
   hold still and fix it, leap, snip the line; a fly across a gap too wide to leap and a strand seen running its way:
   line up behind the strand's foot, step on and walk over, and back again after 16 s with nothing about), seeing only
@@ -509,7 +509,7 @@ in `g.sun = {fine, wide}` and `g.begin` hands them to the shader: inside `fine` 
 blend between. `g.fill` (0..1): how much of the main light still reaches what those maps shade. A lamp:
 `g.lamp = {p, c, reach, cone: [full, edge], map}`, a spotlight pointing straight down (cone angles in radians from
 straight down, `c` its colour, fading with distance past `reach`), shadowed by `map.renderSpot(items, {p, half, far})`
-(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. **Kept maps**: give `m.render(movers, box, still)` / `m.renderSpot(movers, lamp, still)` the still things on their own (the same list every frame) and the map is drawn whole only when its light moves, then just the patches where something moved; `m.shades(p, r)` says whether the still things shade a ball at `p` altogether. **Rooms**: `g.wall` (a place's `wall`) is a wall across x with a doorway: what lies past it and isn't in sight through the doorway isn't drawn, and a lamp's light doesn't go through it. One wall for now. Draw a still scene with `g.drawAll(g.nearFirst(g.batch(items, cell), cam.eye))`: glued by finish and place, nearest first (`S.room(cam)`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
+(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. **Kept maps**: give `m.render(movers, box, still)` / `m.renderSpot(movers, lamp, still)` the still things on their own (the same list every frame) and the map is drawn whole only when its light moves, then just the patches where something moved; `m.shades(p, r)` says whether the still things shade a ball at `p` altogether. **Rooms**: `g.rooms = {cells, doors}` (from a place's `air`, by `YS.roomsOf`: each room's `cell`, each door's `hole`; places.js says how): any number of rooms on one floor, joined by doorways through walls across x or z. What isn't in sight through the doorways on the way isn't drawn, and a lamp's light leaves its room only by them (up to 4 doorways out of a lamp's room; with more it isn't held back). A new way between two rooms must be a door in the list, or what is past it goes missing. Draw a still scene with `g.drawAll(g.nearFirst(g.batch(items, cell), cam.eye))`: glued by finish and place, nearest first (`S.room(cam)`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
 darken the ambient and sky light (not the sun's or lamp's, which have their maps) near them, `g.aoK` how much.
 Screen-space occlusion (every nook, anything on screen): set `g.ssao.k` (how dark, 0 off), then each frame
 `g.viewDepth(items, cam)` after `cam.update` and before `g.begin`: it draws the view's distances at half size (a third on dense screens, such as an iPad's), works

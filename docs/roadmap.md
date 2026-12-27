@@ -21,13 +21,13 @@ Still to do, when there is a second place to do it for:
 
 - A way to pick a place (the Play menu), a hint that fits it, and a best score for each.
 - Rooms with a code to share with friends. (Now everyone in the same place is in one room.)
-- A third room: the renderer knows one wall with one doorway (`g.wall`), so give it a list of them before (or with) the next room.
-  Else the new room is drawn from everywhere. Shadows of still things are painted once and kept, so furniture costs little; what
-  moves in the light costs most, and the shadow maps' memory (four big ones) grows with each room that has its own lamp.
+- A third room: give it a `cell` and its doorway a `hole` in the place's `air` (places.js) and the rest follows: what walls hide,
+  where lamplight goes, robots following from any room, flies. (Tried in a made-up house of five rooms in a loop, 2026-12-26.)
+  Shadows of still things are painted once and kept; what moves in the light costs most, and each lamp's shadow map takes memory.
 - Lights: the renderer has two lamps, the kitchen's and the living room's lantern (always on). A third room's needs a way to
   pick which two are drawn. The lantern has no switch, and the robots' light sense doesn't know it.
 - Robots in the house follow their person through the doorway by an instinct (`games/climb/roam.js`), from all 27 spots
-  tried, scripted and Noodle alike, in 20 to 100 s. They don't change rooms by themselves, and only know one doorway's way.
+  tried, scripted and Noodle alike, in 20 to 100 s. They don't change rooms by themselves.
 
 ## Then: the places
 

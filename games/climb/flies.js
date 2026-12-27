@@ -26,7 +26,7 @@
   // near.pace: how fast they fly (1; less to practise on). A fly with .calm never notices a spider, one with .wary
   // (0..1) notices it only that much nearer (practice again: env.js)
   // AIR: where they fly (a place's air, places.js): one room, or several joined by doors. In several, each fly keeps to
-  // the room it is in, and now and then goes through a door to another: sooner when that's where the spiders are
+  // the room it is in, and now and then goes through a door to another: sooner when that's the way to where the spiders are
   YS.Flies = function (sdf, AIR, rnd = Math.random, lures = [], near = {}) {
     const list = [], pace = near.pace || 1, CRUISE = F.CRUISE * pace, FLEE = F.FLEE * pace;
     const inBox = b => b.min.map((lo, a) => lo + rnd() * (b.max[a] - lo));
@@ -80,8 +80,8 @@
     const newGoal = fl => { fl.path = (ROOMS && toDoor(fl)) || null; fl.goal = fl.path ? fl.path.shift() : wander(fl.p); fl.best = Infinity; fl.stuckT = 0; };
     function toDoor(fl) {
       const here = roomAt(fl.p), doors = AIR.doors.filter(d => d.rooms.includes(here)); if (!doors.length) return null;
-      const d = doors[Math.floor(rnd() * doors.length)], a = d.rooms.indexOf(here), hunted = i => spiders0.some(s => roomAt(s.p) === i);
-      return rnd() < (!hunted(here) && hunted(d.rooms[1 - a]) ? FOLLOW : STRAY) ? [d.at[a], d.at[1 - a]] : null;
+      const d = doors[Math.floor(rnd() * doors.length)], a = d.rooms.indexOf(here), hunt = i => Math.min(...spiders0.map(s => YS.steps(AIR, i, roomAt(s.p)))); // how many doorways from the nearest spider
+      return rnd() < (hunt(d.rooms[1 - a]) < hunt(here) ? FOLLOW : STRAY) ? [d.at[a], d.at[1 - a]] : null;
     }
 
     const along = (s, p) => { const ab = sub(s.b, s.a); return clamp(dot(sub(p, s.a), ab) / dot(ab, ab), 0, 1); };

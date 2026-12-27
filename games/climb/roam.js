@@ -11,7 +11,7 @@
   const { add, sub, mul, dot, cross, len, norm, clamp } = YS.math, { flat, rot } = YS.climbMath;
   const AFTER = 3, HUNT = 20, SNACK = 8; // s its person is gone before it follows; with a fly in view it hunts on till HUNT; and flies in a pounce's reach may hold it up SNACK s
   const IN = 40, FLOOR = 3.5;            // cm past the doorway it goes; no higher than this is the floor (a rug, a lamp's foot)
-  const STUCK = 5, TOO_LONG = 150, REST = 20; // s getting nowhere before a leap; s before giving up, and then before trying again
+  const STUCK = 5, TOO_LONG = 150, REST = 20; // s getting nowhere before a leap; s before giving up (for each doorway on the way), and then before trying again
 
   // ---- the map: the floor in squares of CELL cm, and from each how many steps it is to `goal` ([x, z]), round whatever
   // stands on it. By the boxes round the solids (made once for each place and goal: about a hundredth of a second) ----
@@ -21,10 +21,14 @@
     const inside = (p, i) => { const r = AIR.rooms[i]; return p[0] > r.min[0] && p[0] < r.max[0] && p[2] > r.min[2] && p[2] < r.max[2]; };
     let away = 0, snack = 0, friendIn = null, trip = null, rest = 0; // trip: { goal, map, to, t, edge, best, bestT, leaps }
     const R = { get going() { return !!trip; }, reset() { trip = null; away = snack = 0; } };
-    function set(here) { // the way to the room its person is in: the door that leads there (one doorway away)
-      const door = AIR.doors.find(x => x.rooms.includes(here) && x.rooms.includes(friendIn)); if (!door) return null;
-      const a = door.rooms.indexOf(here), from = door.at[a], to = door.at[1 - a], u = norm(sub(to, from)), g = add(to, mul(u, IN));
-      return { goal: [g[0], g[2]], map: YS.ClimbRoam.map(match.place, sdf, [g[0], g[2]]), to: friendIn, t: 0, edge: null, best: Infinity, bestT: 0, leaps: 0 };
+    function set(here) { // the way to the room its person is in: a little way in by the last of the doors that lead there (the map knows the way to it)
+      const way = YS.way(AIR, here, friendIn); if (!way || !way.length) return null;
+      const { door, from: a } = way[way.length - 1], from = door.at[a], to = door.at[1 - a], u = norm(sub(to, from)); let goal, map;
+      for (let far = IN; far >= 0; far -= 10) { // (something standing there: nearer the door)
+        const g = add(to, mul(u, far)); goal = [g[0], g[2]]; map = YS.ClimbRoam.map(match.place, sdf, goal);
+        if (map.steps(from) > 0) break; // (there is a way to it)
+      }
+      return { goal, map, to: friendIn, long: TOO_LONG * way.length, t: 0, edge: null, best: Infinity, bestT: 0, leaps: 0 };
     }
     // walk along w (world, laid on the surface), turning to face it a little at a time
     const walk = (w, k = 1) => {
@@ -67,11 +71,11 @@
         if (!(trip = set(here))) return null;
         snack = 0;
       }
-      if (friendIn !== trip.to) { R.reset(); return null; } // (they've come back)
+      if (friendIn !== trip.to) { R.reset(); return null; } // (they've come back, or gone on to another)
       if (d.charge >= 0 || heat > 0.05) return null;       // (a leap under way, hot feet: those first)
       const p = sp.p, off = [trip.goal[0] - p[0], 0, trip.goal[1] - p[2]];
       if (here === trip.to && p[1] < FLOOR && len(off) < 12) { R.reset(); return null; }     // there
-      if ((trip.t += dt) > TOO_LONG) { R.reset(); rest = REST; return null; }
+      if ((trip.t += dt) > trip.long) { R.reset(); rest = REST; return null; }
       if (prey && prey.dist < YS.ClimbPounce.REACH && snack < SNACK) { snack += dt; return null; }
       const still = { x: 0, y: 0, sneak: false }, toGoal = norm(off);
       if (sp.hanging()) return { ...still, y: -1 }; // down its line
