@@ -36,7 +36,7 @@
   ];
 
   // ---- the living room ----
-  const WALL = { e: 0.4, chk: 6 }; // (a little brighter than the kitchen's: there is no lamp shining in here, only the window)
+  const WALL = { e: 0.4, chk: 6 }; // (a little brighter than the kitchen's: the lantern only shines down)
   const shell = [
     box(X0, -W, Z0, X1, 0, Z1, C.floor, { spec: 0.35 }), box(X0, H, Z0, X1, H + W, Z1, C.ceil, { e: 0.42, chk: 5 }),
     ...side(X1, HALF, C.wall, WALL), box(X1, -W, Z0 - W, -210, H + W, wall.min[2], C.wall, WALL), // (the shared wall, and on past the kitchen's back corner)
@@ -122,7 +122,7 @@
     cyl(P[0], 75, P[2], 12.5, 3, C.oak), cyl(P[0], 3, P[2], 2.2, 72.5, C.oak), cyl(P[0], 0, P[2], 11, 3, C.oak), ...PLANT.solids,
     cyl(-254, 0, 52, 11, 2.5, C.dark, STEEL), cyl(-254, 2, 52, 1, 142, C.brass, STEEL),
     YS.lathe({ c: [-254, 134, 52], sides: 24, o: { spec: 0.05, e: 0.3 }, prof: [[0, 0, C.paper], [17, 0, C.paper], [11, 24, C.paper], [0, 24, C.paper]] }),
-    ball(LANTERN, 20, C.paper, { spec: 0.05, e: 0.35 }, 14, [C.paper, C.cream]), cap([LANTERN[0], 207, LANTERN[2]], [LANTERN[0], H + 1, LANTERN[2]], 0.4, C.dark),
+    ball(LANTERN, 20, C.paper, { spec: 0.05, e: 0.8 }, 14, [[1, 0.87, 0.62], [0.93, 0.75, 0.48]]), cap([LANTERN[0], 207, LANTERN[2]], [LANTERN[0], H + 1, LANTERN[2]], 0.4, C.dark),
     ball(WOOL, 6.6, C.coral, SOFT, 12, [C.coral, [0.78, 0.3, 0.25]]),
     ...[[-345, 0.4, 72], [-352, 0.4, 62], [-349, 0.4, 52], [-358, 1.4, 38]].map((p, i, l) => i && cap(l[i - 1], p, 0.4, C.coral, SOFT)).filter(Boolean),
     // pictures: over the piano, and between the sofa and the ceiling
@@ -156,6 +156,9 @@
     solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things],
     decor: [...K.decor, ...decor], lures: [...K.lures, ...lures],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
+    // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
+    // its shadow map takes in: the whole floor, and the walls to a little over a metre up
+    lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 },
     air: {
       flies: 14, rooms: [{ ...K.air, name: 'kitchen' }, { name: 'living room', min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
       doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]] }], // each room's side of the doorway

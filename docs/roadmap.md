@@ -22,7 +22,8 @@ Still to do, when there is a second place to do it for:
 - A way to pick a place (the Play menu), a hint that fits it, and a best score for each.
 - Rooms with a code to share with friends. (Now everyone in the same place is in one room.)
 - Rooms further apart than a doorway: load or draw only what is near. (Two rooms joined in one world draw as fast as one.)
-- Lights: the renderer has one lamp, the kitchen's. The living room has only daylight.
+- Lights: the renderer has two lamps, the kitchen's and the living room's lantern (always on). A third room's needs a way to
+  pick which two are drawn. The lantern has no switch, and the robots' light sense doesn't know it.
 - Robots in the house: they hunt in either room but were never seen to go through the doorway (10 hunts of 3 minutes).
 
 ## Then: the places

@@ -243,9 +243,10 @@ exactly the game a person does:
   (`sdf.js`) are made from those.
   The light: `S.sun(focus, movers, fan, {fine, wide, lamp})` before `g.begin` each frame. The sun (make the Gfx with
   `light: place.sun`) comes in only through the window: the walls and ceiling cast too, with a hole at
-  `place.window`, so it lands as a patch with the glazing bars' cross in it; a wide map covers the room, a fine one
+  `place.windows`, so it lands as a patch with the glazing bars' cross in it; a wide map covers the room, a fine one
   30 cm across follows `focus`; `g.fill` lets some of it into the shade (sky light). The lamp (`place.bulb`) is a
-  shadowed spotlight while `fan.light` is on. `S.occlude(climbers)` (each frame, every spider in the room) makes
+  shadowed spotlight while `fan.light` is on; `place.lantern` is a second one, always lit (the living room's; no switch,
+  and robots don't sense it as a light). `S.occlude(climbers)` (each frame, every spider in the room) makes
   their bodies shut out the sky's soft light near them, so a spider out of the sun still sits on its surface.
   `S.view(cam, movers)` (after `cam.update`) gives everything else its nooks: screen-space occlusion. Casters: the still kitchen plus `movers` (spiders, flies,
   `S.fanItems(fan)`, `S.cookerItems(cooker, t)`).
@@ -502,7 +503,7 @@ in `g.sun = {fine, wide}` and `g.begin` hands them to the shader: inside `fine` 
 blend between. `g.fill` (0..1): how much of the main light still reaches what those maps shade. A lamp:
 `g.lamp = {p, c, reach, cone: [full, edge], map}`, a spotlight pointing straight down (cone angles in radians from
 straight down, `c` its colour, fading with distance past `reach`), shadowed by `map.renderSpot(items, {p, half, far})`
-(a perspective map storing distance from `p`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
+(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
 darken the ambient and sky light (not the sun's or lamp's, which have their maps) near them, `g.aoK` how much.
 Screen-space occlusion (every nook, anything on screen): set `g.ssao.k` (how dark, 0 off), then each frame
 `g.viewDepth(items, cam)` after `cam.update` and before `g.begin`: it draws the view's distances at half size (a third on dense screens, such as an iPad's), works

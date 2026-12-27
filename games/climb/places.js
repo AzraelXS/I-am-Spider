@@ -18,6 +18,8 @@
 //   hollows            [inside(p), ...]: hollow things no fly goes in, as no spider could pounce on it there
 //   spiky              [solid, ...]: those of the solids that send a spider that gets on them back to the start
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)
+//   lantern            a second light, always on: {p, c, reach, cone, simple, half, far} (scene.js; gfx.js g.lamp2). Only drawn: robots
+//                      don't sense it as a light
 //   cooker             a hob, its rings (solids with o.burner) and its switch (cooker.js)
 //   kettle             needs the cooker: it fires spiders out while the hob is on (kettle.js, match.js)
 //   mug                a coffee bath (mug.js)

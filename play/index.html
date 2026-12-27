@@ -1004,13 +1004,13 @@ a.game:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   // vO: the vertex in the part's own frame, scaled to world size, so glitter flakes stick to the part as it moves
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
   // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. vS2: in the lamp's map (a perspective one,
-  // whose texels grow with distance from the lamp at uLP, so its nudge does too)
-  const VS = `attribute vec3 aP,aN;uniform mat4 uM,uVP,uSV0,uSV1,uSV2;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1,uSI2,uLP;
-varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2;void main(){vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
+  // whose texels grow with distance from the lamp at uLP, so its nudge does too). vS3: the same for the second lamp
+  const VS = `attribute vec3 aP,aN;uniform mat4 uM,uVP,uSV0,uSV1,uSV2,uSV3;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLP2;
+varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2,vS3;void main(){vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
 vO=aP*vec3(length(uM[0].xyz),length(uM[1].xyz),length(uM[2].xyz));
 vW=w.xyz;vN=uNM*aN;vec3 wn=normalize(vN);
 vS0=(uSV0*vec4(w.xyz+wn*uSI0.y,1.)).xyz*.5+.5;vS1=(uSV1*vec4(w.xyz+wn*uSI1.y,1.)).xyz*.5+.5;
-vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);gl_Position=uVP*w;}`;
+vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*uSI3.y*length(w.xyz-uLP2.xyz),1.);gl_Position=uVP*w;}`;
   // uChk: 0 plain · 1 lab grid checker · 2 mowed turf stripes with a lighter green disc (uGreen = x,z,radius), dark below y=0
   // · tiles in centimetre units, on any face: 3 floor tiles (30 cm) · 4 wall tiles (10 cm) · 5 ceiling panels (60 cm) · 6 wallpaper stripes (10 cm)
   // uFin (paint finish): 0 glossy · 1 metal (colour-tinted, soft reflections) · 2 mirror (sharp chrome reflections)
@@ -1021,11 +1021,12 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);gl_Position=uVP*w;}`;
   // The lamp (g.lamp): a spotlight pointing down from uLP.xyz, colour uLC (black: off), fading out with distance past
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
   // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
+  // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
-  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
-uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2;uniform vec4 uSI0,uSI1,uSI2,uLP,uLK;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB;
+  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
+uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB;
 float occl(vec3 n){float a=1.;for(int i=0;i<24;i++){if(float(i)>=uAON)break;vec3 r=uAO[i].xyz-vW;float l=length(r),R=uAO[i].w;
 a*=1.-uAOK*clamp(max(dot(n,r/l),0.)*R*R/(l*l),0.,1.);}return a;}
 float pcf(highp sampler2D m,vec3 s,vec4 I){vec2 t=s.xy/I.x-.5,f=fract(t),b=(floor(t)+.5)*I.x;float z=s.z-I.z,a=0.;
@@ -1035,10 +1036,10 @@ float sun(){float k=1.,w=0.;
 if(uSI0.w>.5){vec2 e=min(vS0.xy,1.-vS0.xy);w=clamp(min(e.x,e.y)*14.,0.,1.)*step(vS0.z,1.);if(w>0.)k=pcf(uSM0,vS0,uSI0);}
 if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&vS1.z<1.)c=pcf(uSM1,vS1,uSI1);k=mix(c,k,w);}
 return k;}
-vec3 lamp(vec3 n,vec3 v,out float ls){ls=0.;if(uLC.r+uLC.g+uLC.b<=0.)return vec3(0.);
-vec3 lv=uLP.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(uLK.y,uLK.z,lv.y);if(ln*cone<=0.)return vec3(0.);
-float k=1.;if(uSI2.w>.5&&vS2.w>0.){vec2 uv=vS2.xy/vS2.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(uSM2,vec3(uv,ld*uLP.w),vec4(uSI2.x,0.,ld*uSI2.z,1.));}
-float a=cone*k/(1.+ld*ld/(uLK.x*uLK.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return uLC*ln*a;}
+vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
+vec3 lv=P.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(K.y,K.z,lv.y);if(ln*cone<=0.)return vec3(0.);
+float k=1.;if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
+float a=cone*k/(1.+ld*ld/(K.x*K.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return C*ln*a;}
 vec3 h3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
 void main(){if(uShadow>.5){gl_FragColor=vec4(.02,.03,.05,.3);return;}
 vec3 n=normalize(vN);vec3 b=uC;
@@ -1048,7 +1049,7 @@ if(uChk>5.5){b*=mix(.93,1.,mod(floor(q.x/S),2.));}else{float c=mod(floor(q.x/S)+
 if(uChk>1.5&&uChk<2.5){if(vW.y<-.05){b*=.32;}else if(n.y>.5){float g=length(vW.xz-uGreen.xy);if(g<uGreen.z){b*=1.18;}else{b*=mix(.9,1.,mod(floor(vW.z*.25),2.));}}}
 float ao=min(uAON>0.?occl(n):1.,uSA.w>0.?1.-uSA.w*(1.-texture2D(uSM3,gl_FragCoord.xy*uSB.xy).r):1.);
 float d=max(dot(n,-uL),0.);float sh=d>0.?sun():1.;d*=uFill*ao+(1.-uFill)*sh;float hemi=.5+.5*n.y;
-vec3 v=normalize(uCam-vW);float ls;vec3 lmp=lamp(n,v,ls);
+vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,l2);ls+=l2;
 vec3 lit=(vec3(.16,.2,.28)+hemi*vec3(.22,.24,.27))*ao+d*vec3(1.,.93,.82)*.8+lmp;
 vec3 h=normalize(v-uL);float nv=max(dot(n,v),0.);float fr=pow(1.-nv,3.);
 float sp=pow(max(dot(n,h),0.),36.)*sh+ls*.6;vec3 r=reflect(-v,n);
@@ -1148,10 +1149,10 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
     const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     const aP = 0, aN = 1;
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
-    gl.uniform1i(U.uSM0, 1); gl.uniform1i(U.uSM1, 2); gl.uniform1i(U.uSM2, 3); gl.uniform1i(U.uSM3, 4); // texture units: 0 the env cube, 1-3 the shadow maps, 4 the screen's occlusion
+    gl.uniform1i(U.uSM0, 1); gl.uniform1i(U.uSM1, 2); gl.uniform1i(U.uSM2, 3); gl.uniform1i(U.uSM3, 4); gl.uniform1i(U.uSM4, 5); // texture units: 0 the env cube, 1-3 the shadow maps, 4 the screen's occlusion, 5 the second lamp's map
 
     const g = { gl, canvas, W: 1, H: 1, light: norm(opt.light || [-0.45, -1, -0.3]), fog: opt.fog || YS.palette.fog, fogK: opt.fogK ?? 0.021, green: [0, 0, 0] };
     g.mesh = tris => {
@@ -1235,10 +1236,10 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       view = sides(cam.VP);
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
-      const Lm = g.lamp, lm = Lm && Lm.map && Lm.map.VP && Lm.map.spot ? Lm.map : null;
-      [g.sun.fine, g.sun.wide, lm].forEach((m, i) => {
+      const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
+      [g.sun.fine, g.sun.wide, spot(g.lamp), spot(g.lamp2)].forEach((m, i) => {
         gl.uniform4fv(U['uSI' + i], m && m.VP ? [1 / m.size, m.nudge, m.bias, 1] : [1, 0, 0, 0]);
-        if (m && m.VP) { gl.uniformMatrix4fv(U['uSV' + i], false, m.VP); gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, m.tex); }
+        if (m && m.VP) { gl.uniformMatrix4fv(U['uSV' + i], false, m.VP); gl.activeTexture(i < 3 ? gl.TEXTURE1 + i : gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, m.tex); } // (4 is the nooks')
       });
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1f(U.uFill, g.fill);
@@ -1247,8 +1248,10 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       if (ao) { gl.uniform4fv(U.uSB, [1 / g.W, 1 / g.H, 0, 0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, A.a.tex); gl.activeTexture(gl.TEXTURE0); }
       const oc = g.occluders.slice(0, 24); gl.uniform1f(U.uAON, oc.length); gl.uniform1f(U.uAOK, g.aoK);
       if (oc.length) gl.uniform4fv(U.uAO, oc.flat());
-      gl.uniform3fv(U.uLC, Lm ? Lm.c : [0, 0, 0]);
-      if (Lm) { gl.uniform4fv(U.uLP, [...Lm.p, lm ? 1 / lm.far : 0]); gl.uniform4fv(U.uLK, [Lm.reach, Math.cos(Lm.cone[1]), Math.cos(Lm.cone[0]), 0]); }
+      for (const [l, x] of [[g.lamp, ''], [g.lamp2, '2']]) {
+        gl.uniform3fv(U['uLC' + x], l ? l.c : [0, 0, 0]); if (!l) continue;
+        gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
+      }
     };
     // ---- shadow maps: the scene as the light sees it, so things shade each other and themselves on any surface ----
     // g.sun = {fine, wide}: two maps that g.begin hands the shader (either may be null). fine: a small sharp box round
@@ -1258,16 +1261,17 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // g.fill: how much of the main light reaches what its shadow maps shade (0: none; light bounced in from the sky).
     // g.lamp = {p, c, reach, cone: [full, edge] (radians from straight down), map}: a spotlight hanging at p pointing
     // down, colour c (black: off), fading with distance past reach; map (optional): its m.renderSpot(...) shadows
+    // g.lamp2: another, the same (null: none). Each costs a map to draw and a look at it for every pixel in its cone
     // g.occluders: [[x, y, z, radius], ...] (up to 24) that darken the soft light near them; g.aoK: how much (0..1)
     // g.noMaps(): the player picked simple shadows (picture.js): gives the maps' memory back; g.sun.tried says whether
     // they've been made, so they come back when it's false again
     g.noMaps = () => {
       if (YS.picture.shadows !== 'simple') return false;
-      const s = g.sun; for (const k of ['fine', 'wide', 'lamp']) if (s[k]) s[k].free();
-      s.fine = s.wide = s.lamp = null; s.tried = false; g.ssao.ready = null;
+      const s = g.sun; for (const k of ['fine', 'wide', 'lamp', 'lamp2']) if (s[k]) s[k].free();
+      s.fine = s.wide = s.lamp = s.lamp2 = null; s.tried = false; g.ssao.ready = null;
       return true;
     };
-    g.sun = { fine: null, wide: null, lamp: null, tried: false }; g.fill = 0; g.lamp = null; g.occluders = []; g.aoK = 0.8;
+    g.sun = { fine: null, wide: null, lamp: null, lamp2: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
     const dprog = link(DVS, DFS), DU = { uM: gl.getUniformLocation(dprog, 'uM'), uLVP: gl.getUniformLocation(dprog, 'uLVP'), uLP: gl.getUniformLocation(dprog, 'uLP') };
     const big = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
     // the light's own axes: x, y across its view, z back toward it

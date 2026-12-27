@@ -141,6 +141,10 @@
     const boxes = KIT.solids.filter(s => s.type === 'box'); // the room's box, walls and all (the window's wall must cast)
     const ROOM = g.lightBox([0, 1, 2].map(k => Math.min(...boxes.map(s => s.min[k]))), [0, 1, 2].map(k => Math.max(...boxes.map(s => s.max[k]))), 2);
     const LAMP = { p: KIT.bulb, c: [1.2, 0.9, 0.58], reach: 138, cone: [0.95, 1.12], map: null };
+    // a second lamp, always lit, where a place has one (the living room's paper lantern). Without shadow maps nothing stops its
+    // light at the wall, so there it keeps to a narrower cone (simple)
+    const LANTERN = KIT.lantern && { ...KIT.lantern, map: null };
+    const steady = map => { if (LANTERN) { LANTERN.map = map; LANTERN.cone = map ? KIT.lantern.cone : KIT.lantern.simple; } g.lamp2 = LANTERN || null; };
     g.fill = 0.55;
     // spiders sit on what they stand on: their bodies (each capsule's two ends, as balls) shut out the sky's light
     // near them. climbers: every spider in the room
@@ -152,13 +156,15 @@
       const sun = g.sun;
       const lit = !!fan && fan.light;
       g.lamp = lit ? LAMP : null;
-      if (g.noMaps()) { LAMP.map = null; return false; }
+      if (g.noMaps()) { LAMP.map = null; steady(null); return false; }
       if (!sun.tried) { sun.tried = true; sun.wide = g.shadowMap(opt.wide || KIT.sunMap || 2048); sun.fine = g.shadowMap(opt.fine || 2048); sun.lamp = g.shadowMap(opt.lamp || 2048); }
-      LAMP.map = sun.lamp;
+      if (LANTERN && !sun.lamp2) sun.lamp2 = g.shadowMap(opt.lamp || 2048);
+      LAMP.map = sun.lamp; steady(sun.lamp2);
       const all = stillLumps.concat(movers);
       if (sun.wide) sun.wide.render(all, ROOM);
       if (sun.fine) { const Ld = g.light, c = sub(focus, mul(Ld, dot(Ld, sub(focus, ROOM.c)))); sun.fine.render(all, { c, r: 15, d: ROOM.d }); }
       if (lit && LAMP.map) LAMP.map.renderSpot(all, { p: LAMP.p, half: 1.15, far: 300 });
+      if (LANTERN && LANTERN.map) LANTERN.map.renderSpot(all, LANTERN);
       return true;
     };
     // simple shadows (the engine's only know the floor; these sit on whatever the spider is on): a dark disc under its
