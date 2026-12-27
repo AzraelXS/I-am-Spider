@@ -286,7 +286,7 @@ function brainTick(dt) {
   if (bp.n !== brainN && brainKeep.length) { brainN = bp.n; remember(); }
   if ((brainT -= dt) > 0) return;
   brainT = 1 / 15;
-  YS.ui.text('brainwho', `\u{1F9E0} ${brainOf.name}\u2019s brain` + (drivenBot === brainOf ? ' (resting: you\u2019re driving)' : brainKeep.length ? '' : ' (waking up\u2026)'));
+  YS.ui.text('brainwho', `\u{1F9E0} ${brainOf.name}\u2019s brain` + (drivenBot === brainOf ? ' (resting: you\u2019re driving)' : brainOf.d.pilot.roaming ? ' (coming to find you)' : brainKeep.length ? '' : ' (waking up\u2026)'));
   brainView.draw(brainKeep.length ? brainKeep : null, { pick: pickN, out: YS.BrainView.hunterOut });
 }
 

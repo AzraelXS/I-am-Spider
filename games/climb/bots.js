@@ -12,6 +12,7 @@
 //   - over a web bridge and nothing about there for a while: back over it
 //   - nothing to see: listen for a buzz and go that way; else wander toward the light (flies like the window and
 //     the lamp), stopping now and then to watch, since a still spider sees movement best
+//   - its person has gone to another room: go there too (roam.js)
 //   - hot feet (a lit ring on the cooker's hob, felt through the leg hairs): back off and turn round
 // It thinks 10 times a second (its level can slow that and blur its eyes); it lets go of a leap whenever the power
 // is right, as a finger would.
@@ -343,6 +344,7 @@
     const sp = d.sp, rnd = opt.rnd || Math.random, lv = LEVELS[opt.level] || LEVELS.normal;
     const A = { x: 0, y: 0, slow: false, sneak: false, crab: YS.ClimbDriver.ROBOT_CRAB };
     const K = YS.ClimbPounce(d); // its pounce (and its fixing a still fly with the front eyes)
+    const roam = YS.ClimbRoam(d, match, K); // coming along to another room (roam.js; null where there is only one)
     const B = { mode: 'wander', senses: null, axes: () => A, level: opt.level || 'normal', get plan() { return K.plan; }, set plan(v) { K.plan = v; } };
     // robots on one page take turns thinking (each its own slot in the tenth of a second), so they never all think in one frame
     let t = 0, next = ((opt.turn || 0) * 0.37 % 1) / lv.hz, still = 0, turnT = 0, hiT = -99, hotT = -99, wanderTurn = 0, stuckT = 0, lastP = sp.p.slice(), memo = null, route = null, quietT = 0, strands = [], back = null, ceilT = 0;
@@ -359,6 +361,8 @@
       remember(s);
       if (K.swinging) { B.mode = 'swinging'; return; }
       if (K.lowering) { B.mode = 'lowering'; A.y = -1; return; } // (off the ceiling, down to the flies)
+      const come = roam && roam.step(YS.ClimbPounce.prey(s), s.body.heat, 1 / lv.hz);
+      if (come) { B.mode = 'coming along'; A.x = come.x; A.y = come.y; return; }
       if (sp.hanging()) { B.mode = 'climbing the line'; A.y = 1; return; }
       if (sp.state === 'air') { B.mode = 'leaping'; return; }
       const prey = YS.ClimbPounce.prey(s);

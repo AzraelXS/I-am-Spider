@@ -265,6 +265,11 @@ exactly the game a person does:
   front, or underfoot: where, how far, which way each runs; `s.silk`) and `edge` (along the surface it stands on,
   how near the drop is ahead, ahead to each side and to each side; `s.edge`). New senses always go at the end, with
   an entry in hunter.js's `UPGRADES`, so kept brains and recordings still work.
+- **roam.js** `YS.ClimbRoam(driver, match, pounce)`: the instinct that brings a robot, scripted or learned, along when its
+  person (this page's player) has been in another room for 3 s (20 s if it has a fly in view). It gets down to the floor, follows
+  a map of the floor through the doorway and 40 cm in, then hands back; a fly in pouncing reach may hold it up 8 s in all.
+  Not learned, and `null` in a place of one room, so the gym and the closed kitchen don't have it. It knows the way
+  through one doorway: a room two doors away needs a route through `air.doors`.
 - **bots.js** `YS.BotPilot(driver, match, {level})`: the scripted hunter (snap round to movement, look, stalk,
   hold still and fix it, leap, snip the line; a fly across a gap too wide to leap and a strand seen running its way:
   line up behind the strand's foot, step on and walk over, and back again after 16 s with nothing about), seeing only

@@ -181,6 +181,7 @@
     // the nearest solid to p, looking only at the kitchen's solids that could be it (grid below), then at the ones
     // added since (they move). Always the same answer as looking at all of them, in the same order
     const G = gridFor(kitchen), fixed = kitchen.length;
+    S.boxes = G.boxes; // the box round each solid it was given: [min, max]
     S.solid = p => {
       const c = G.cell(p);
       if (!c) return nearest(solids, p, null);
