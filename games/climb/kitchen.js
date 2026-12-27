@@ -57,6 +57,15 @@
   // its left wall and the skirting board along it, by name: the house cuts a doorway through them (house.js)
   const LEFT = { wall: box(-X - W, -W, -Z - W, -X, H + W, Z + W, C.wall, { e: 0.28, chk: 6 }), skirt: box(-X, 0, -Z, -X + 1.5, 10, Z, C.cream) };
 
+  // ...and what the house changes to fit in a sink and a dishwasher (washing.js)
+  const D = 0.25; // (how proud what is only drawn stands: see decor)
+  const RUN = {
+    cab: box(-X, 10, -Z, 100, 87, -95, C.cab), top: box(-90, 87, -Z, 102, 91, -92, C.top), handle: box(65 - 7, 78.4, -95, 65 + 7, 79.6, -92.6, C.steel, STEEL),
+    cereal: box(-35, 91, -150, -16, 121, -143, C.yellow), board: box(5, 91, -140, 40, 93, -115, C.wood),
+    seam: box(30 - 0.3, 12, -95, 30 + 0.3, 85, -95 + D, C.dark), drawers: box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark),
+    picture: [box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white)],
+  };
+
   const solids = [
     // the room: tiled floor, painted ceiling, walls, and a skirting board to walk along
     box(-X, -W, -Z, X, 0, Z, C.floor, { chk: 3 }),
@@ -66,9 +75,9 @@
     LEFT.skirt, box(X - 1.5, 0, -Z, X, 10, Z, C.cream), box(-X, 0, Z - 1.5, X, 10, Z, C.cream),
 
     // the counter along the back wall: kickboard, cupboards, a stone worktop 91 cm up (either side of the cooker), drawer handles
-    box(-X, 0, -Z, 100, 10, -100, C.dark), box(-X, 10, -Z, 100, 87, -95, C.cab), box(-X, 87, -Z, -150, 91, -92, C.top), box(-90, 87, -Z, 102, 91, -92, C.top),
+    box(-X, 0, -Z, 100, 10, -100, C.dark), RUN.cab, box(-X, 87, -Z, -150, 91, -92, C.top), RUN.top,
     box(-X, 91, -Z, 100, 145, -Z + 1, C.tile, { chk: 4, e: 0.2 }), // a centimetre of tiles behind it
-    ...[-180, -60, 0, 65].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)),
+    ...[-180, -60, 0].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)), RUN.handle,
     // upper cupboards (with two door handles) and an open shelf of jars
     box(-196, 145, -Z, -56, 215, -120, C.cab), box(-131, 148, -120, -129.8, 162, -117.6, C.steel, STEEL), box(-122.2, 148, -120, -121, 162, -117.6, C.steel, STEEL),
     box(-30, 150, -Z, 90, 153, -130, C.wood),
@@ -94,8 +103,8 @@
     // on the worktop (91 cm up), left to right
     ...TOASTER.solids,
     ...FRUIT.solids, YS.banana({ belly: [-70.5, 97.97, -114.3], tilt: 0.25, turn: -0.1 }),         // fruit bowl (fruit.js, banana.js)
-    box(-35, 91, -150, -16, 121, -143, C.yellow),                                            // cereal box
-    box(5, 91, -140, 40, 93, -115, C.wood),                                                  // cutting board
+    RUN.cereal,                                                                              // cereal box
+    RUN.board,                                                                               // cutting board
     cyl(65, 91, -130, 12, 15, C.steel, SHINY), cyl(65, 106, -130, 12.5, 1, C.steel, SHINY), sph(65, 108, -130, 2, C.dark), // stock pot,
     box(51, 101, -132, 53, 103, -128, C.dark), box(77, 101, -132, 79, 103, -128, C.dark),   // lid and handles
 
@@ -151,17 +160,16 @@
   // drawn, not solid: seams, labels. Each sits D (a quarter of a
   // centimetre) proud of what it is on, and a label on a label another D, so the depth buffer can tell them apart
   // from across the room
-  const D = 0.25;
   const decor = [
     ...FRUIT.decor, ...MUG.decor, ...CACTUS.decor, ...PLANT.decor, ...TOASTER.decor,
-    ...[-30, 30].map(x => box(x - 0.3, 12, -95, x + 0.3, 85, -95 + D, C.dark)), box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark), // door and drawer seams
+    box(-30 - 0.3, 12, -95, -30 + 0.3, 85, -95 + D, C.dark), RUN.seam, box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), RUN.drawers, // door and drawer seams
     box(-142, 16, -93, -98, 66, -93 + D, C.dark, { spec: 0.9 }), box(-150, 71.7, -93, -90, 72.3, -93 + D, C.dark), // the oven's window, and its door's top
     ...[-142, -134, -106, -98].map(x => box(x - 1.5, 80.5, -93, x + 1.5, 83.5, -93 + D, C.dark)), // the oven's dials (pretend ones)
     box(-127.5, 94, -149, -125.5, 97, -149 + D, C.orange, { e: 0.4 }), box(-127, 94.2, -149, -126, 95.6, -149 + 2 * D, C.yellow, { e: 0.6 }), // the switch's label: a flame
     box(-126.3, 147, -120, -125.7, 213, -120 + D, C.dark),
     box(120, 124.7, -90, 190, 125.3, -90 + D, C.dark), box(140, 72, -90, 161, 102, -90 + D, C.paper, { e: 0.2 }), // freezer seam, the drawing
     box(146, 80, -90, 151, 85, -90 + 2 * D, C.orange), box(152, 88, -90, 157, 94, -90 + 2 * D, C.leaf), // ...of a sun and a tree, more or less
-    box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white),  // cereal box front
+    ...RUN.picture,  // cereal box front
     box(60.7, 127.2, Z - 0.6 - D, 61.7, 128.2, Z - 0.6, C.yellow, { e: 0.6 }),             // the switch's labels: a little sun
     box(65.3, 127.6, Z - 0.6 - D, 67.3, 127.8, Z - 0.6, C.blue), box(66.2, 126.7, Z - 0.6 - D, 66.4, 128.7, Z - 0.6, C.blue), // and a fan
   ];
@@ -203,6 +211,6 @@
     id: 'kitchen', name: 'kitchen', solids, decor, lures, start: [-5, 91.3, -100], spot: 'the counter',
     air: { min: [-200, 8, -150], max: [200, 230, 150], mid: [0, 120, 0], top: 200 }, // off the walls; no landing up by the ceiling (but at a lure)
     sun, haze: { fog: [0.16, 0.2, 0.24], fogK: 0.00085 }, windows, daylight: [[-10, 107.5, Z - 7.5]], // (daylight: the middle of the sill, where flies land)
-    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT,
+    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT, run: RUN,
   };
 })(globalThis.YS = globalThis.YS || {});

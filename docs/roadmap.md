@@ -8,7 +8,8 @@ alone, better with friends, and there are always robot spiders with brains of th
 The game opens in the house: the kitchen and, since 2026-12-26, a living room (sofa, television, bookcase, piano, coffee
 table) through an open doorway, in one world with nothing to load (`games/climb/house.js`).
 Then a bedroom (`bedroom.js`): a mirror-backed dresser with four spider enclosures under an LED lamp, one of them where you can wake up,
-in a toadstool hut. The Start button picks the room. The kitchen came first:
+in a toadstool hut. The Start button picks the room. The house's kitchen has
+a sink, a dishwasher and a pedal bin too (`washing.js`); the robots' practice kitchen doesn't. The kitchen came first:
 
 Copied from the Yeet Spider Arcade's Fly hunt on 2026-12-26: the climbing spider, silk, flies, fan, cooker, kettle and
 the rest; accounts and shared rooms (up to 8 spiders); the robot gym; and Noodle, the built-in brain.

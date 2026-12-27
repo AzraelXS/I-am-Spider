@@ -24,7 +24,7 @@
 //   daylight           [point, ...]: what the little top eyes see as bright by day (senses.js)
 //   sunMap             the size of the sun's wide shadow map (scene.js; 2048): a bigger place needs more to stay as sharp
 //   hollows            [inside(p), ...]: hollow things no fly goes in, as no spider could pounce on it there
-//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer), and a point just past it: for robots on
+//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer; the sink), and a point just past it: for robots on
 //                      their way to another room (roam.js)
 //   spiky              [solid, ...]: those of the solids that send a spider that gets on them back to the start
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)

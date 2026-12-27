@@ -174,7 +174,8 @@ exactly the game a person does:
   checks, and `match.switches()` says which switches there are. **To add a place**: a file like kitchen.js that sets `YS.PLACES.<id>`,
   listed after places.js everywhere kitchen.js is in build.json; its id in `LIVE_GAMES` in server.py (restart it);
   and a link to `climb.html?place=<id>`. The page's hint still talks about the kitchen's things, wherever it is.
-- **house.js** `YS.PLACES.house`, what `climb.html` opens: the kitchen's own solids with a doorway cut through its left
+- **house.js** `YS.PLACES.house`, what `climb.html` opens: the kitchen's own solids with a sink, dishwasher and bin put in (washing.js; `run` in kitchen.js names what they
+  move or cut) and a doorway cut through its left
   wall (`left` in kitchen.js names the wall and skirting board), the living room beyond, and through that one's back wall the bedroom (bedroom.js, `YS.bedroom`), all one world. A place of several rooms
   gives `air.rooms` and `air.doors` (places.js): flies keep to the room they are in and now and then go through a door,
   sooner toward the spiders; the page says a room's name as you enter it. **To add a room**: cut its doorway in house.js,

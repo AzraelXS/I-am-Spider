@@ -2061,7 +2061,7 @@ details#adv>summary:hover{color:var(--ink)}
 //   daylight           [point, ...]: what the little top eyes see as bright by day (senses.js)
 //   sunMap             the size of the sun's wide shadow map (scene.js; 2048): a bigger place needs more to stay as sharp
 //   hollows            [inside(p), ...]: hollow things no fly goes in, as no spider could pounce on it there
-//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer), and a point just past it: for robots on
+//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer; the sink), and a point just past it: for robots on
 //                      their way to another room (roam.js)
 //   spiky              [solid, ...]: those of the solids that send a spider that gets on them back to the start
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)
@@ -2474,6 +2474,15 @@ details#adv>summary:hover{color:var(--ink)}
   // its left wall and the skirting board along it, by name: the house cuts a doorway through them (house.js)
   const LEFT = { wall: box(-X - W, -W, -Z - W, -X, H + W, Z + W, C.wall, { e: 0.28, chk: 6 }), skirt: box(-X, 0, -Z, -X + 1.5, 10, Z, C.cream) };
 
+  // ...and what the house changes to fit in a sink and a dishwasher (washing.js)
+  const D = 0.25; // (how proud what is only drawn stands: see decor)
+  const RUN = {
+    cab: box(-X, 10, -Z, 100, 87, -95, C.cab), top: box(-90, 87, -Z, 102, 91, -92, C.top), handle: box(65 - 7, 78.4, -95, 65 + 7, 79.6, -92.6, C.steel, STEEL),
+    cereal: box(-35, 91, -150, -16, 121, -143, C.yellow), board: box(5, 91, -140, 40, 93, -115, C.wood),
+    seam: box(30 - 0.3, 12, -95, 30 + 0.3, 85, -95 + D, C.dark), drawers: box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark),
+    picture: [box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white)],
+  };
+
   const solids = [
     // the room: tiled floor, painted ceiling, walls, and a skirting board to walk along
     box(-X, -W, -Z, X, 0, Z, C.floor, { chk: 3 }),
@@ -2483,9 +2492,9 @@ details#adv>summary:hover{color:var(--ink)}
     LEFT.skirt, box(X - 1.5, 0, -Z, X, 10, Z, C.cream), box(-X, 0, Z - 1.5, X, 10, Z, C.cream),
 
     // the counter along the back wall: kickboard, cupboards, a stone worktop 91 cm up (either side of the cooker), drawer handles
-    box(-X, 0, -Z, 100, 10, -100, C.dark), box(-X, 10, -Z, 100, 87, -95, C.cab), box(-X, 87, -Z, -150, 91, -92, C.top), box(-90, 87, -Z, 102, 91, -92, C.top),
+    box(-X, 0, -Z, 100, 10, -100, C.dark), RUN.cab, box(-X, 87, -Z, -150, 91, -92, C.top), RUN.top,
     box(-X, 91, -Z, 100, 145, -Z + 1, C.tile, { chk: 4, e: 0.2 }), // a centimetre of tiles behind it
-    ...[-180, -60, 0, 65].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)),
+    ...[-180, -60, 0].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)), RUN.handle,
     // upper cupboards (with two door handles) and an open shelf of jars
     box(-196, 145, -Z, -56, 215, -120, C.cab), box(-131, 148, -120, -129.8, 162, -117.6, C.steel, STEEL), box(-122.2, 148, -120, -121, 162, -117.6, C.steel, STEEL),
     box(-30, 150, -Z, 90, 153, -130, C.wood),
@@ -2511,8 +2520,8 @@ details#adv>summary:hover{color:var(--ink)}
     // on the worktop (91 cm up), left to right
     ...TOASTER.solids,
     ...FRUIT.solids, YS.banana({ belly: [-70.5, 97.97, -114.3], tilt: 0.25, turn: -0.1 }),         // fruit bowl (fruit.js, banana.js)
-    box(-35, 91, -150, -16, 121, -143, C.yellow),                                            // cereal box
-    box(5, 91, -140, 40, 93, -115, C.wood),                                                  // cutting board
+    RUN.cereal,                                                                              // cereal box
+    RUN.board,                                                                               // cutting board
     cyl(65, 91, -130, 12, 15, C.steel, SHINY), cyl(65, 106, -130, 12.5, 1, C.steel, SHINY), sph(65, 108, -130, 2, C.dark), // stock pot,
     box(51, 101, -132, 53, 103, -128, C.dark), box(77, 101, -132, 79, 103, -128, C.dark),   // lid and handles
 
@@ -2568,17 +2577,16 @@ details#adv>summary:hover{color:var(--ink)}
   // drawn, not solid: seams, labels. Each sits D (a quarter of a
   // centimetre) proud of what it is on, and a label on a label another D, so the depth buffer can tell them apart
   // from across the room
-  const D = 0.25;
   const decor = [
     ...FRUIT.decor, ...MUG.decor, ...CACTUS.decor, ...PLANT.decor, ...TOASTER.decor,
-    ...[-30, 30].map(x => box(x - 0.3, 12, -95, x + 0.3, 85, -95 + D, C.dark)), box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark), // door and drawer seams
+    box(-30 - 0.3, 12, -95, -30 + 0.3, 85, -95 + D, C.dark), RUN.seam, box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), RUN.drawers, // door and drawer seams
     box(-142, 16, -93, -98, 66, -93 + D, C.dark, { spec: 0.9 }), box(-150, 71.7, -93, -90, 72.3, -93 + D, C.dark), // the oven's window, and its door's top
     ...[-142, -134, -106, -98].map(x => box(x - 1.5, 80.5, -93, x + 1.5, 83.5, -93 + D, C.dark)), // the oven's dials (pretend ones)
     box(-127.5, 94, -149, -125.5, 97, -149 + D, C.orange, { e: 0.4 }), box(-127, 94.2, -149, -126, 95.6, -149 + 2 * D, C.yellow, { e: 0.6 }), // the switch's label: a flame
     box(-126.3, 147, -120, -125.7, 213, -120 + D, C.dark),
     box(120, 124.7, -90, 190, 125.3, -90 + D, C.dark), box(140, 72, -90, 161, 102, -90 + D, C.paper, { e: 0.2 }), // freezer seam, the drawing
     box(146, 80, -90, 151, 85, -90 + 2 * D, C.orange), box(152, 88, -90, 157, 94, -90 + 2 * D, C.leaf), // ...of a sun and a tree, more or less
-    box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white),  // cereal box front
+    ...RUN.picture,  // cereal box front
     box(60.7, 127.2, Z - 0.6 - D, 61.7, 128.2, Z - 0.6, C.yellow, { e: 0.6 }),             // the switch's labels: a little sun
     box(65.3, 127.6, Z - 0.6 - D, 67.3, 127.8, Z - 0.6, C.blue), box(66.2, 126.7, Z - 0.6 - D, 66.4, 128.7, Z - 0.6, C.blue), // and a fan
   ];
@@ -2620,16 +2628,94 @@ details#adv>summary:hover{color:var(--ink)}
     id: 'kitchen', name: 'kitchen', solids, decor, lures, start: [-5, 91.3, -100], spot: 'the counter',
     air: { min: [-200, 8, -150], max: [200, 230, 150], mid: [0, 120, 0], top: 200 }, // off the walls; no landing up by the ceiling (but at a lure)
     sun, haze: { fog: [0.16, 0.2, 0.24], fogK: 0.00085 }, windows, daylight: [[-10, 107.5, Z - 7.5]], // (daylight: the middle of the sill, where flies land)
-    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT,
+    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT, run: RUN,
+  };
+})(globalThis.YS = globalThis.YS || {});
+
+// climb · washing: what the kitchen never had: a steel sink let into the worktop, a dishwasher under it, and a pedal bin.
+//   YS.washing(K) -> { solids, decor, lures, exits }   the kitchen's (K: YS.PLACES.kitchen) own solids and decor with these put
+//                                               in, things on the worktop moved along to make room; lures: just the new ones
+// Only the house has them (house.js). The kitchen by itself stays as it was: the robot gym's lessons, its bench and
+// older recordings happen there. K.run names the things here that change (kitchen.js)
+(function (YS) {
+  const STEEL = { spec: 0.8 }, SHINY = { spec: 0.9 }, D = 0.25; // (D: how proud what is only drawn stands, as in kitchen.js)
+  const C = { steel: [0.6, 0.64, 0.68], pale: [0.7, 0.74, 0.78], dark: [0.13, 0.14, 0.16], white: [0.93, 0.93, 0.9], blue: [0.25, 0.42, 0.7], soap: [0.35, 0.68, 0.42], sponge: [0.96, 0.8, 0.3], scour: [0.24, 0.5, 0.32], lit: [0.35, 1, 0.55] };
+  const box = (x0, y0, z0, x1, y1, z1, col, o) => ({ type: 'box', min: [x0, y0, z0], max: [x1, y1, z1], col, o });
+  const cap = (a, b, r, col, o) => ({ type: 'cap', a, b, r, col, o });
+  const chain = (pts, r, col, o) => pts.slice(1).map((b, i) => cap(pts[i], b, r, col, o));
+  const lathe = (c, prof, o, sides = 20) => YS.lathe({ c, sides, o, prof });
+  const along = (s, x) => ({ ...s, min: [s.min[0] + x, s.min[1], s.min[2]], max: [s.max[0] + x, s.max[1], s.max[2]] });
+  // a box with a pit in it, open at the top: what is left beside, before, behind and under the pit
+  const pit = (s, [x0, x1], [z0, z1], y) => {
+    const a = s.min, b = s.max, part = (...v) => ({ ...s, min: v.slice(0, 3), max: v.slice(3) });
+    return [part(a[0], a[1], a[2], x0, b[1], b[2]), part(x1, a[1], a[2], b[0], b[1], b[2]), part(x0, a[1], a[2], x1, b[1], z0), part(x0, a[1], z1, x1, b[1], b[2]), ...(y > a[1] ? [part(x0, a[1], z0, x1, y, z1)] : [])];
+  };
+
+  YS.washing = K => {
+    const R = K.run, TOP = 91;
+    // ---- the sink: 54 cm by 38, 18 deep, its rim lying on the worktop. A strip of worktop is left in front of it (spiders
+    // start there) and one behind, for the tap ----
+    const X = [-22, 32], Z = [-147, -109], FLOOR = 73, T = 1, mid = (X[0] + X[1]) / 2, RIM = TOP + 0.5;
+    const sink = [
+      box(X[0], FLOOR - T, Z[0], X[1], FLOOR, Z[1], C.steel, STEEL),
+      box(X[0], FLOOR, Z[0], X[0] + T, RIM, Z[1], C.steel, STEEL), box(X[1] - T, FLOOR, Z[0], X[1], RIM, Z[1], C.steel, STEEL),
+      box(X[0] + T, FLOOR, Z[0], X[1] - T, RIM, Z[0] + T, C.steel, STEEL), box(X[0] + T, FLOOR, Z[1] - T, X[1] - T, RIM, Z[1], C.steel, STEEL),
+      box(X[0] - 2, TOP, Z[0] - 1, X[0], RIM, Z[1] + 2, C.steel, STEEL), box(X[1], TOP, Z[0] - 1, X[1] + 2, RIM, Z[1] + 2, C.steel, STEEL),
+      box(X[0], TOP, Z[0] - 1, X[1], RIM, Z[0], C.steel, STEEL), box(X[0], TOP, Z[1], X[1], RIM, Z[1] + 2, C.steel, STEEL),
+      // the tap: a tall swan's neck over the middle, its lever to one side
+      lathe([mid, TOP, -151], [[0, 0, C.steel], [2.6, 0, C.steel], [2.6, 1, C.steel], [1.9, 2, C.steel], [1.7, 7, C.steel], [1.2, 8, C.steel], [0, 8, C.steel]], SHINY),
+      ...chain([[mid, 98, -151], [mid, 117, -151], [mid, 122, -149], [mid, 124.6, -145], [mid, 125, -140.5], [mid, 123.4, -136], [mid, 119.5, -133.6], [mid, 114, -133]], 1.1, C.steel, SHINY),
+      cap([mid, 113.6, -133], [mid, 111.4, -133], 1.35, C.pale, SHINY),
+      ...chain([[mid + 1, 96, -151], [mid + 3.6, 96.6, -151], [mid + 8.4, 100, -151]], 0.6, C.steel, SHINY),
+      // the washing-up: a plate and a bowl left in it, the soap and a sponge
+      lathe([18, FLOOR, -127], [[0, 0, C.white], [5.5, 0, C.white], [9.6, 1.4, C.white], [9.6, 1.8, C.white], [5.4, 0.7, C.white], [0, 0.7, C.white]], { spec: 0.6 }, 24),
+      lathe([17, FLOOR + 1, -126], [[0, 0, C.blue], [3, 0, C.blue], [5.4, 2.4, C.blue], [6.4, 5.2, C.blue], [6, 5.3, C.white], [5, 2.7, C.white], [2.7, 0.7, C.white], [0, 0.7, C.white]], { spec: 0.6 }, 24),
+      lathe([24, TOP, -151.2], [[0, 0, C.soap], [2.4, 0, C.soap], [2.6, 0.5, C.soap], [2.6, 10, C.soap], [1.1, 12, C.white], [1.1, 13.6, C.white], [0.5, 13.6, C.white], [0.5, 16, C.white], [0, 16, C.white]], { spec: 0.5 }),
+      cap([24, 107, -151.2], [24, 106.6, -147.6], 0.55, C.white),
+      box(-17, TOP, -153.6, -7, TOP + 2, -148.6, C.sponge, { spec: 0.02 }), box(-17, TOP + 2, -153.6, -7, TOP + 2.7, -148.6, C.scour, { spec: 0.02 }),
+    ];
+    const plug = [lathe([mid, FLOOR, -128], [[0, 0, C.dark], [3.6, 0, C.pale], [3.6, 0.2, C.pale], [2.7, 0.2, C.dark], [0, 0.12, C.dark]], SHINY)];
+
+    // ---- the dishwasher, in the run of cupboards: a steel door like the oven's beside the cooker, a dark strip of buttons along its top ----
+    const W = [40.4, 98.6], F = -93, washer = [box(W[0], 10.5, -96, W[1], 86.4, F, C.steel, STEEL), ...chain([[46.5, 74, F], [46.5, 74, F + 3.5], [92.5, 74, F + 3.5], [92.5, 74, F]], 0.7, C.steel, STEEL)];
+    const front = [
+      box(W[0], 79, F, W[1], 85.8, F + D, C.dark, { spec: 0.7 }), box(W[0], 15.2, F, W[1], 15.8, F + D, C.dark),
+      ...[0, 1, 2, 3].map(i => box(74 + i * 5, 81.6, F + D, 76.6 + i * 5, 83.2, F + 2 * D, C.pale)),
+      box(46, 81.4, F + D, 55, 83.4, F + 2 * D, [0.1, 0.24, 0.2], { e: 0.3 }), box(95, 82, F + D, 95.8, 82.8, F + 2 * D, C.lit, { e: 0.9, noCast: true }), // (its little screen, and a green light: done)
+    ];
+
+    // ---- the pedal bin, by the wall to the living room: 29 cm across ----
+    const B = [-192, 0, -62], bin = [
+      lathe(B, [[0, 0, C.dark], [14.5, 0, C.dark], [14.5, 3.4, C.dark], [13.9, 3.6, C.steel], [13.9, 52, C.steel], [14.5, 52.2, C.dark], [14.5, 54.4, C.dark], [13.9, 54.6, C.pale], [12.6, 57.6, C.pale], [8.8, 59.8, C.pale], [0, 61, C.pale]], STEEL, 28),
+      box(B[0] + 12, 1, B[2] - 3, B[0] + 19, 2, B[2] + 3, C.dark, { spec: 0.5 }), // the pedal
+    ];
+
+    const swap = new Map([
+      [R.cab, pit(R.cab, X, Z, FLOOR - T)], [R.top, pit(R.top, X, Z, R.top.min[1])], [R.cereal, [along(R.cereal, -17)]],
+      [R.board, [box(80.5, TOP, -153.9, 98.5, 125, -151.9, R.board.col, R.board.o)]], // (stood up against the tiles)
+      [R.handle, []], [R.seam, [box(X[1] + 8 - 0.4, 12, -95, X[1] + 8, 85, -95 + D, C.dark), box(mid - 0.3, 12, -95, mid + 0.3, 71.7, -95 + D, C.dark)]],
+      [R.drawers, [{ ...R.drawers, max: [X[1] + 7.6, R.drawers.max[1], R.drawers.max[2]] }]], ...R.picture.map(s => [s, [along(s, -17)]]),
+    ]);
+    const put = list => list.flatMap(s => swap.get(s) || [s]);
+    return {
+      solids: [...put(K.solids), ...sink, ...washer, ...bin], decor: [...put(K.decor), ...plug, ...front],
+      // for robots going to another room: out of the sink over its front and on to where the worktop's own edge is nearer (its rim looks to them like the worktop's edge, the way down)
+      exits: [{ inside: p => p[0] > X[0] - 2.6 && p[0] < X[1] + 2.6 && p[2] > Z[0] - 1.6 && p[2] < -98 && p[1] > FLOOR && p[1] < RIM + 1.6, out: [mid, 97, -93] }],
+      // flies come to the washing-up and, of course, the bin
+      lures: [
+        { food: true, weight: 0.5, land: { min: [8, FLOOR, -136], max: [27, 80, -117] }, air: { min: [-15, 96, -130], max: [40, 120, -95] } },
+        { food: true, weight: 0.8, land: { min: [-203, 52, -73], max: [-181, 62, -51] }, air: { min: [-200, 70, -85], max: [-165, 98, -40] } },
+      ],
+    };
   };
 })(globalThis.YS = globalThis.YS || {});
 
 // climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, the living room
 // through it, and through another in that one's back wall the bedroom (bedroom.js). One world: you walk, leap or swing through, there is nothing to load.
-// The kitchen by itself stays a place of its own: the robot gym's lessons and older recordings happen there.
+// The kitchen gets a sink, a dishwasher and a bin on the way (washing.js); by itself it stays a place of its own, as it was: the robot gym's lessons and older recordings happen there.
 // Same frame as the kitchen, in centimetres: its left wall runs from x = -210 to -225, and the living room lies beyond.
 (function (YS) {
-  const K = YS.PLACES.kitchen, H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
+  const K = YS.PLACES.kitchen, SINK = YS.washing(K), H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
   const X0 = -645, X1 = -225, Z0 = -215, Z1 = 155;              // the living room: 4.2 x 3.7 m, its window wall in line with the kitchen's
   const DOOR = { z: [68, 146], top: 205 };                      // the doorway: 78 cm wide, no door in it
   const C = {
@@ -2656,7 +2742,7 @@ details#adv>summary:hover{color:var(--ink)}
   };
   const { wall, skirt } = K.left, side = (x0, x1, col, o = wall.o) => holed({ ...wall, o, min: [x0, wall.min[1], wall.min[2]], max: [x1, wall.max[1], wall.max[2]], col });
   const TRIM = 6; // the frame round it, on both walls
-  const kitchen = K.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
+  const kitchen = SINK.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
     : s === skirt ? [{ ...s, max: [s.max[0], s.max[1], D0 - TRIM] }, { ...s, min: [s.min[0], s.min[1], D1 + TRIM] }] : [s]);
   const doorway = [
     box(X1, 0, D0 - J, -210, DOOR.top, D0, C.white), box(X1, 0, D1, -210, DOOR.top, D1 + J, C.white), box(X1, DOOR.top, D0 - J, -210, DOOR.top + J, D1 + J, C.white),
@@ -2787,9 +2873,9 @@ details#adv>summary:hover{color:var(--ink)}
   ];
   const mid = (D0 + D1) / 2;
   YS.PLACES.house = {
-    ...K, id: 'house', name: 'house', left: undefined,
+    ...K, id: 'house', name: 'house', left: undefined, run: undefined,
     solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids],
-    decor: [...K.decor, ...decor, ...BED.decor], lures: [...K.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: BED.exits,
+    decor: [...SINK.decor, ...decor, ...BED.decor], lures: [...K.lures, ...SINK.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: [...SINK.exits, ...BED.exits],
     starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376 + TX, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
@@ -10071,7 +10157,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
 //   daylight           [point, ...]: what the little top eyes see as bright by day (senses.js)
 //   sunMap             the size of the sun's wide shadow map (scene.js; 2048): a bigger place needs more to stay as sharp
 //   hollows            [inside(p), ...]: hollow things no fly goes in, as no spider could pounce on it there
-//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer), and a point just past it: for robots on
+//   exits              [{inside(p), out}, ...]: things with one way out (an enclosure, tank.js; an open drawer; the sink), and a point just past it: for robots on
 //                      their way to another room (roam.js)
 //   spiky              [solid, ...]: those of the solids that send a spider that gets on them back to the start
 //   fan + lamp + bulb  the ceiling fan, its light, pull chains and wall switch: one fixture, all or none (fan.js, lamp.js)
@@ -10484,6 +10570,15 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
   // its left wall and the skirting board along it, by name: the house cuts a doorway through them (house.js)
   const LEFT = { wall: box(-X - W, -W, -Z - W, -X, H + W, Z + W, C.wall, { e: 0.28, chk: 6 }), skirt: box(-X, 0, -Z, -X + 1.5, 10, Z, C.cream) };
 
+  // ...and what the house changes to fit in a sink and a dishwasher (washing.js)
+  const D = 0.25; // (how proud what is only drawn stands: see decor)
+  const RUN = {
+    cab: box(-X, 10, -Z, 100, 87, -95, C.cab), top: box(-90, 87, -Z, 102, 91, -92, C.top), handle: box(65 - 7, 78.4, -95, 65 + 7, 79.6, -92.6, C.steel, STEEL),
+    cereal: box(-35, 91, -150, -16, 121, -143, C.yellow), board: box(5, 91, -140, 40, 93, -115, C.wood),
+    seam: box(30 - 0.3, 12, -95, 30 + 0.3, 85, -95 + D, C.dark), drawers: box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark),
+    picture: [box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white)],
+  };
+
   const solids = [
     // the room: tiled floor, painted ceiling, walls, and a skirting board to walk along
     box(-X, -W, -Z, X, 0, Z, C.floor, { chk: 3 }),
@@ -10493,9 +10588,9 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     LEFT.skirt, box(X - 1.5, 0, -Z, X, 10, Z, C.cream), box(-X, 0, Z - 1.5, X, 10, Z, C.cream),
 
     // the counter along the back wall: kickboard, cupboards, a stone worktop 91 cm up (either side of the cooker), drawer handles
-    box(-X, 0, -Z, 100, 10, -100, C.dark), box(-X, 10, -Z, 100, 87, -95, C.cab), box(-X, 87, -Z, -150, 91, -92, C.top), box(-90, 87, -Z, 102, 91, -92, C.top),
+    box(-X, 0, -Z, 100, 10, -100, C.dark), RUN.cab, box(-X, 87, -Z, -150, 91, -92, C.top), RUN.top,
     box(-X, 91, -Z, 100, 145, -Z + 1, C.tile, { chk: 4, e: 0.2 }), // a centimetre of tiles behind it
-    ...[-180, -60, 0, 65].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)),
+    ...[-180, -60, 0].map(x => box(x - 7, 78.4, -95, x + 7, 79.6, -92.6, C.steel, STEEL)), RUN.handle,
     // upper cupboards (with two door handles) and an open shelf of jars
     box(-196, 145, -Z, -56, 215, -120, C.cab), box(-131, 148, -120, -129.8, 162, -117.6, C.steel, STEEL), box(-122.2, 148, -120, -121, 162, -117.6, C.steel, STEEL),
     box(-30, 150, -Z, 90, 153, -130, C.wood),
@@ -10521,8 +10616,8 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     // on the worktop (91 cm up), left to right
     ...TOASTER.solids,
     ...FRUIT.solids, YS.banana({ belly: [-70.5, 97.97, -114.3], tilt: 0.25, turn: -0.1 }),         // fruit bowl (fruit.js, banana.js)
-    box(-35, 91, -150, -16, 121, -143, C.yellow),                                            // cereal box
-    box(5, 91, -140, 40, 93, -115, C.wood),                                                  // cutting board
+    RUN.cereal,                                                                              // cereal box
+    RUN.board,                                                                               // cutting board
     cyl(65, 91, -130, 12, 15, C.steel, SHINY), cyl(65, 106, -130, 12.5, 1, C.steel, SHINY), sph(65, 108, -130, 2, C.dark), // stock pot,
     box(51, 101, -132, 53, 103, -128, C.dark), box(77, 101, -132, 79, 103, -128, C.dark),   // lid and handles
 
@@ -10578,17 +10673,16 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
   // drawn, not solid: seams, labels. Each sits D (a quarter of a
   // centimetre) proud of what it is on, and a label on a label another D, so the depth buffer can tell them apart
   // from across the room
-  const D = 0.25;
   const decor = [
     ...FRUIT.decor, ...MUG.decor, ...CACTUS.decor, ...PLANT.decor, ...TOASTER.decor,
-    ...[-30, 30].map(x => box(x - 0.3, 12, -95, x + 0.3, 85, -95 + D, C.dark)), box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), box(-90, 71.7, -95, 100, 72.3, -95 + D, C.dark), // door and drawer seams
+    box(-30 - 0.3, 12, -95, -30 + 0.3, 85, -95 + D, C.dark), RUN.seam, box(-X, 71.7, -95, -150, 72.3, -95 + D, C.dark), RUN.drawers, // door and drawer seams
     box(-142, 16, -93, -98, 66, -93 + D, C.dark, { spec: 0.9 }), box(-150, 71.7, -93, -90, 72.3, -93 + D, C.dark), // the oven's window, and its door's top
     ...[-142, -134, -106, -98].map(x => box(x - 1.5, 80.5, -93, x + 1.5, 83.5, -93 + D, C.dark)), // the oven's dials (pretend ones)
     box(-127.5, 94, -149, -125.5, 97, -149 + D, C.orange, { e: 0.4 }), box(-127, 94.2, -149, -126, 95.6, -149 + 2 * D, C.yellow, { e: 0.6 }), // the switch's label: a flame
     box(-126.3, 147, -120, -125.7, 213, -120 + D, C.dark),
     box(120, 124.7, -90, 190, 125.3, -90 + D, C.dark), box(140, 72, -90, 161, 102, -90 + D, C.paper, { e: 0.2 }), // freezer seam, the drawing
     box(146, 80, -90, 151, 85, -90 + 2 * D, C.orange), box(152, 88, -90, 157, 94, -90 + 2 * D, C.leaf), // ...of a sun and a tree, more or less
-    box(-32, 96, -143, -19, 116, -143 + D, C.orange), box(-29, 99, -143, -22, 106, -143 + 2 * D, C.white),  // cereal box front
+    ...RUN.picture,  // cereal box front
     box(60.7, 127.2, Z - 0.6 - D, 61.7, 128.2, Z - 0.6, C.yellow, { e: 0.6 }),             // the switch's labels: a little sun
     box(65.3, 127.6, Z - 0.6 - D, 67.3, 127.8, Z - 0.6, C.blue), box(66.2, 126.7, Z - 0.6 - D, 66.4, 128.7, Z - 0.6, C.blue), // and a fan
   ];
@@ -10630,16 +10724,94 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     id: 'kitchen', name: 'kitchen', solids, decor, lures, start: [-5, 91.3, -100], spot: 'the counter',
     air: { min: [-200, 8, -150], max: [200, 230, 150], mid: [0, 120, 0], top: 200 }, // off the walls; no landing up by the ceiling (but at a lure)
     sun, haze: { fog: [0.16, 0.2, 0.24], fogK: 0.00085 }, windows, daylight: [[-10, 107.5, Z - 7.5]], // (daylight: the middle of the sill, where flies land)
-    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT,
+    hollows: [KETTLE, LAMP, TOASTER].map(h => h.inside), spiky: CACTUS.spiky, fan, lamp: LAMP, bulb, cooker, kettle: KETTLE, mug: MUG, left: LEFT, run: RUN,
+  };
+})(globalThis.YS = globalThis.YS || {});
+
+// climb · washing: what the kitchen never had: a steel sink let into the worktop, a dishwasher under it, and a pedal bin.
+//   YS.washing(K) -> { solids, decor, lures, exits }   the kitchen's (K: YS.PLACES.kitchen) own solids and decor with these put
+//                                               in, things on the worktop moved along to make room; lures: just the new ones
+// Only the house has them (house.js). The kitchen by itself stays as it was: the robot gym's lessons, its bench and
+// older recordings happen there. K.run names the things here that change (kitchen.js)
+(function (YS) {
+  const STEEL = { spec: 0.8 }, SHINY = { spec: 0.9 }, D = 0.25; // (D: how proud what is only drawn stands, as in kitchen.js)
+  const C = { steel: [0.6, 0.64, 0.68], pale: [0.7, 0.74, 0.78], dark: [0.13, 0.14, 0.16], white: [0.93, 0.93, 0.9], blue: [0.25, 0.42, 0.7], soap: [0.35, 0.68, 0.42], sponge: [0.96, 0.8, 0.3], scour: [0.24, 0.5, 0.32], lit: [0.35, 1, 0.55] };
+  const box = (x0, y0, z0, x1, y1, z1, col, o) => ({ type: 'box', min: [x0, y0, z0], max: [x1, y1, z1], col, o });
+  const cap = (a, b, r, col, o) => ({ type: 'cap', a, b, r, col, o });
+  const chain = (pts, r, col, o) => pts.slice(1).map((b, i) => cap(pts[i], b, r, col, o));
+  const lathe = (c, prof, o, sides = 20) => YS.lathe({ c, sides, o, prof });
+  const along = (s, x) => ({ ...s, min: [s.min[0] + x, s.min[1], s.min[2]], max: [s.max[0] + x, s.max[1], s.max[2]] });
+  // a box with a pit in it, open at the top: what is left beside, before, behind and under the pit
+  const pit = (s, [x0, x1], [z0, z1], y) => {
+    const a = s.min, b = s.max, part = (...v) => ({ ...s, min: v.slice(0, 3), max: v.slice(3) });
+    return [part(a[0], a[1], a[2], x0, b[1], b[2]), part(x1, a[1], a[2], b[0], b[1], b[2]), part(x0, a[1], a[2], x1, b[1], z0), part(x0, a[1], z1, x1, b[1], b[2]), ...(y > a[1] ? [part(x0, a[1], z0, x1, y, z1)] : [])];
+  };
+
+  YS.washing = K => {
+    const R = K.run, TOP = 91;
+    // ---- the sink: 54 cm by 38, 18 deep, its rim lying on the worktop. A strip of worktop is left in front of it (spiders
+    // start there) and one behind, for the tap ----
+    const X = [-22, 32], Z = [-147, -109], FLOOR = 73, T = 1, mid = (X[0] + X[1]) / 2, RIM = TOP + 0.5;
+    const sink = [
+      box(X[0], FLOOR - T, Z[0], X[1], FLOOR, Z[1], C.steel, STEEL),
+      box(X[0], FLOOR, Z[0], X[0] + T, RIM, Z[1], C.steel, STEEL), box(X[1] - T, FLOOR, Z[0], X[1], RIM, Z[1], C.steel, STEEL),
+      box(X[0] + T, FLOOR, Z[0], X[1] - T, RIM, Z[0] + T, C.steel, STEEL), box(X[0] + T, FLOOR, Z[1] - T, X[1] - T, RIM, Z[1], C.steel, STEEL),
+      box(X[0] - 2, TOP, Z[0] - 1, X[0], RIM, Z[1] + 2, C.steel, STEEL), box(X[1], TOP, Z[0] - 1, X[1] + 2, RIM, Z[1] + 2, C.steel, STEEL),
+      box(X[0], TOP, Z[0] - 1, X[1], RIM, Z[0], C.steel, STEEL), box(X[0], TOP, Z[1], X[1], RIM, Z[1] + 2, C.steel, STEEL),
+      // the tap: a tall swan's neck over the middle, its lever to one side
+      lathe([mid, TOP, -151], [[0, 0, C.steel], [2.6, 0, C.steel], [2.6, 1, C.steel], [1.9, 2, C.steel], [1.7, 7, C.steel], [1.2, 8, C.steel], [0, 8, C.steel]], SHINY),
+      ...chain([[mid, 98, -151], [mid, 117, -151], [mid, 122, -149], [mid, 124.6, -145], [mid, 125, -140.5], [mid, 123.4, -136], [mid, 119.5, -133.6], [mid, 114, -133]], 1.1, C.steel, SHINY),
+      cap([mid, 113.6, -133], [mid, 111.4, -133], 1.35, C.pale, SHINY),
+      ...chain([[mid + 1, 96, -151], [mid + 3.6, 96.6, -151], [mid + 8.4, 100, -151]], 0.6, C.steel, SHINY),
+      // the washing-up: a plate and a bowl left in it, the soap and a sponge
+      lathe([18, FLOOR, -127], [[0, 0, C.white], [5.5, 0, C.white], [9.6, 1.4, C.white], [9.6, 1.8, C.white], [5.4, 0.7, C.white], [0, 0.7, C.white]], { spec: 0.6 }, 24),
+      lathe([17, FLOOR + 1, -126], [[0, 0, C.blue], [3, 0, C.blue], [5.4, 2.4, C.blue], [6.4, 5.2, C.blue], [6, 5.3, C.white], [5, 2.7, C.white], [2.7, 0.7, C.white], [0, 0.7, C.white]], { spec: 0.6 }, 24),
+      lathe([24, TOP, -151.2], [[0, 0, C.soap], [2.4, 0, C.soap], [2.6, 0.5, C.soap], [2.6, 10, C.soap], [1.1, 12, C.white], [1.1, 13.6, C.white], [0.5, 13.6, C.white], [0.5, 16, C.white], [0, 16, C.white]], { spec: 0.5 }),
+      cap([24, 107, -151.2], [24, 106.6, -147.6], 0.55, C.white),
+      box(-17, TOP, -153.6, -7, TOP + 2, -148.6, C.sponge, { spec: 0.02 }), box(-17, TOP + 2, -153.6, -7, TOP + 2.7, -148.6, C.scour, { spec: 0.02 }),
+    ];
+    const plug = [lathe([mid, FLOOR, -128], [[0, 0, C.dark], [3.6, 0, C.pale], [3.6, 0.2, C.pale], [2.7, 0.2, C.dark], [0, 0.12, C.dark]], SHINY)];
+
+    // ---- the dishwasher, in the run of cupboards: a steel door like the oven's beside the cooker, a dark strip of buttons along its top ----
+    const W = [40.4, 98.6], F = -93, washer = [box(W[0], 10.5, -96, W[1], 86.4, F, C.steel, STEEL), ...chain([[46.5, 74, F], [46.5, 74, F + 3.5], [92.5, 74, F + 3.5], [92.5, 74, F]], 0.7, C.steel, STEEL)];
+    const front = [
+      box(W[0], 79, F, W[1], 85.8, F + D, C.dark, { spec: 0.7 }), box(W[0], 15.2, F, W[1], 15.8, F + D, C.dark),
+      ...[0, 1, 2, 3].map(i => box(74 + i * 5, 81.6, F + D, 76.6 + i * 5, 83.2, F + 2 * D, C.pale)),
+      box(46, 81.4, F + D, 55, 83.4, F + 2 * D, [0.1, 0.24, 0.2], { e: 0.3 }), box(95, 82, F + D, 95.8, 82.8, F + 2 * D, C.lit, { e: 0.9, noCast: true }), // (its little screen, and a green light: done)
+    ];
+
+    // ---- the pedal bin, by the wall to the living room: 29 cm across ----
+    const B = [-192, 0, -62], bin = [
+      lathe(B, [[0, 0, C.dark], [14.5, 0, C.dark], [14.5, 3.4, C.dark], [13.9, 3.6, C.steel], [13.9, 52, C.steel], [14.5, 52.2, C.dark], [14.5, 54.4, C.dark], [13.9, 54.6, C.pale], [12.6, 57.6, C.pale], [8.8, 59.8, C.pale], [0, 61, C.pale]], STEEL, 28),
+      box(B[0] + 12, 1, B[2] - 3, B[0] + 19, 2, B[2] + 3, C.dark, { spec: 0.5 }), // the pedal
+    ];
+
+    const swap = new Map([
+      [R.cab, pit(R.cab, X, Z, FLOOR - T)], [R.top, pit(R.top, X, Z, R.top.min[1])], [R.cereal, [along(R.cereal, -17)]],
+      [R.board, [box(80.5, TOP, -153.9, 98.5, 125, -151.9, R.board.col, R.board.o)]], // (stood up against the tiles)
+      [R.handle, []], [R.seam, [box(X[1] + 8 - 0.4, 12, -95, X[1] + 8, 85, -95 + D, C.dark), box(mid - 0.3, 12, -95, mid + 0.3, 71.7, -95 + D, C.dark)]],
+      [R.drawers, [{ ...R.drawers, max: [X[1] + 7.6, R.drawers.max[1], R.drawers.max[2]] }]], ...R.picture.map(s => [s, [along(s, -17)]]),
+    ]);
+    const put = list => list.flatMap(s => swap.get(s) || [s]);
+    return {
+      solids: [...put(K.solids), ...sink, ...washer, ...bin], decor: [...put(K.decor), ...plug, ...front],
+      // for robots going to another room: out of the sink over its front and on to where the worktop's own edge is nearer (its rim looks to them like the worktop's edge, the way down)
+      exits: [{ inside: p => p[0] > X[0] - 2.6 && p[0] < X[1] + 2.6 && p[2] > Z[0] - 1.6 && p[2] < -98 && p[1] > FLOOR && p[1] < RIM + 1.6, out: [mid, 97, -93] }],
+      // flies come to the washing-up and, of course, the bin
+      lures: [
+        { food: true, weight: 0.5, land: { min: [8, FLOOR, -136], max: [27, 80, -117] }, air: { min: [-15, 96, -130], max: [40, 120, -95] } },
+        { food: true, weight: 0.8, land: { min: [-203, 52, -73], max: [-181, 62, -51] }, air: { min: [-200, 70, -85], max: [-165, 98, -40] } },
+      ],
+    };
   };
 })(globalThis.YS = globalThis.YS || {});
 
 // climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, the living room
 // through it, and through another in that one's back wall the bedroom (bedroom.js). One world: you walk, leap or swing through, there is nothing to load.
-// The kitchen by itself stays a place of its own: the robot gym's lessons and older recordings happen there.
+// The kitchen gets a sink, a dishwasher and a bin on the way (washing.js); by itself it stays a place of its own, as it was: the robot gym's lessons and older recordings happen there.
 // Same frame as the kitchen, in centimetres: its left wall runs from x = -210 to -225, and the living room lies beyond.
 (function (YS) {
-  const K = YS.PLACES.kitchen, H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
+  const K = YS.PLACES.kitchen, SINK = YS.washing(K), H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
   const X0 = -645, X1 = -225, Z0 = -215, Z1 = 155;              // the living room: 4.2 x 3.7 m, its window wall in line with the kitchen's
   const DOOR = { z: [68, 146], top: 205 };                      // the doorway: 78 cm wide, no door in it
   const C = {
@@ -10666,7 +10838,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
   };
   const { wall, skirt } = K.left, side = (x0, x1, col, o = wall.o) => holed({ ...wall, o, min: [x0, wall.min[1], wall.min[2]], max: [x1, wall.max[1], wall.max[2]], col });
   const TRIM = 6; // the frame round it, on both walls
-  const kitchen = K.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
+  const kitchen = SINK.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
     : s === skirt ? [{ ...s, max: [s.max[0], s.max[1], D0 - TRIM] }, { ...s, min: [s.min[0], s.min[1], D1 + TRIM] }] : [s]);
   const doorway = [
     box(X1, 0, D0 - J, -210, DOOR.top, D0, C.white), box(X1, 0, D1, -210, DOOR.top, D1 + J, C.white), box(X1, DOOR.top, D0 - J, -210, DOOR.top + J, D1 + J, C.white),
@@ -10797,9 +10969,9 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
   ];
   const mid = (D0 + D1) / 2;
   YS.PLACES.house = {
-    ...K, id: 'house', name: 'house', left: undefined,
+    ...K, id: 'house', name: 'house', left: undefined, run: undefined,
     solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids],
-    decor: [...K.decor, ...decor, ...BED.decor], lures: [...K.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: BED.exits,
+    decor: [...SINK.decor, ...decor, ...BED.decor], lures: [...K.lures, ...SINK.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: [...SINK.exits, ...BED.exits],
     starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376 + TX, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as

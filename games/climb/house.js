@@ -1,9 +1,9 @@
 // climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, the living room
 // through it, and through another in that one's back wall the bedroom (bedroom.js). One world: you walk, leap or swing through, there is nothing to load.
-// The kitchen by itself stays a place of its own: the robot gym's lessons and older recordings happen there.
+// The kitchen gets a sink, a dishwasher and a bin on the way (washing.js); by itself it stays a place of its own, as it was: the robot gym's lessons and older recordings happen there.
 // Same frame as the kitchen, in centimetres: its left wall runs from x = -210 to -225, and the living room lies beyond.
 (function (YS) {
-  const K = YS.PLACES.kitchen, H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
+  const K = YS.PLACES.kitchen, SINK = YS.washing(K), H = 240, W = 15, HALF = -217.5; // (HALF: the shared wall's middle; each room paints its own side)
   const X0 = -645, X1 = -225, Z0 = -215, Z1 = 155;              // the living room: 4.2 x 3.7 m, its window wall in line with the kitchen's
   const DOOR = { z: [68, 146], top: 205 };                      // the doorway: 78 cm wide, no door in it
   const C = {
@@ -30,7 +30,7 @@
   };
   const { wall, skirt } = K.left, side = (x0, x1, col, o = wall.o) => holed({ ...wall, o, min: [x0, wall.min[1], wall.min[2]], max: [x1, wall.max[1], wall.max[2]], col });
   const TRIM = 6; // the frame round it, on both walls
-  const kitchen = K.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
+  const kitchen = SINK.solids.flatMap(s => s === wall ? side(HALF, wall.max[0], wall.col)
     : s === skirt ? [{ ...s, max: [s.max[0], s.max[1], D0 - TRIM] }, { ...s, min: [s.min[0], s.min[1], D1 + TRIM] }] : [s]);
   const doorway = [
     box(X1, 0, D0 - J, -210, DOOR.top, D0, C.white), box(X1, 0, D1, -210, DOOR.top, D1 + J, C.white), box(X1, DOOR.top, D0 - J, -210, DOOR.top + J, D1 + J, C.white),
@@ -161,9 +161,9 @@
   ];
   const mid = (D0 + D1) / 2;
   YS.PLACES.house = {
-    ...K, id: 'house', name: 'house', left: undefined,
+    ...K, id: 'house', name: 'house', left: undefined, run: undefined,
     solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids],
-    decor: [...K.decor, ...decor, ...BED.decor], lures: [...K.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: BED.exits,
+    decor: [...SINK.decor, ...decor, ...BED.decor], lures: [...K.lures, ...SINK.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: [...SINK.exits, ...BED.exits],
     starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376 + TX, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
