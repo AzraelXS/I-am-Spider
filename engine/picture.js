@@ -1,20 +1,57 @@
 // YS engine · picture: how hard the graphics card works, picked by the player from a little menu (the cog by the title)
-//   YS.picture.res       how much of the screen's sharpness is drawn, per side (1, 0.75, 0.5, 0.35): gfx.js g.resize
+//   YS.picture.res       how much of the screen's sharpness is drawn now, per side (1 .. 0.35): gfx.js g.resize
+//   YS.picture.pick      the player's pick of it: 'auto' (as sharp as runs smoothly), or one of those numbers
+//   YS.picture.tick(ms)  each frame (ui.js YS.loop), how long since the last one: what 'auto' goes by
 //   YS.picture.shadows   'best' (shadow maps and shaded nooks) | 'soft' (shadow maps only) | 'simple' (flat shadows)
 //   YS.picture.set({res, shadows})   takes effect on the next frame, and is saved
 //   YS.picture.button(after)   puts the cog right after that element (wardrobe-link.js: after the wardrobe link)
 // A tablet and a phone want different picks, but a player's saves (YS.store) follow them to every device. So each pick
 // is saved under the size of the screen it was made on: the iPad's stays with the iPad.
 (function (YS) {
-  const RES = [[1, 'Sharpest'], [0.75, 'Sharp'], [0.5, 'Medium'], [0.35, 'Chunky']];
+  // Automatic sharpness: YS.AutoSharp(floor).tick(ms since the last frame) -> how sharp to draw (1 .. floor). A browser won't say how
+  // hard the graphics card works, so it goes by the time between frames, a second at a time. Too slow twice running: a
+  // step down. Smooth for a while: a step up, on trial; if that is too much it goes back and waits longer before the next.
+  // Slow even at the bottom: then it isn't (only) the pixels. A tablet saving its battery shows 30 frames a second whatever is drawn. So the
+  // rate it gets there becomes the target, and it climbs again as far as that rate holds: no blur that buys nothing.
+  // Now and then (RETRY), or when frames come sooner than that, it aims for 60 again
+  const STEPS = [1, 0.85, 0.75, 0.65, 0.5], BEST = 1000 / 60, SLOW = 1.15, CALM = 6, LONGEST = 48, RETRY = 300;
+  YS.AutoSharp = (floor = 0.5) => {
+    const steps = STEPS.filter(s => s >= floor), last = steps.length - 1;
+    let i = 0, target = BEST, times = [], sum = 0, skip = 90, slow = 0, calm = 0, wait = CALM, trial = 0, held = 0;
+    const go = to => { i = Math.max(0, Math.min(last, to)); skip = 5; slow = calm = 0; };
+    const judge = ms => {
+      if (target > BEST && (ms < target * 0.85 || ++held >= RETRY)) { target = BEST; held = 0; wait = CALM; }
+      if (ms <= target * SLOW) {
+        slow = 0; calm++;
+        if (trial && !--trial) wait = Math.min(wait, CALM); // (it held)
+        if (i > 0 && calm >= wait) { go(i - 1); trial = 3; }
+      } else if (trial) { trial = 0; wait = Math.min(LONGEST, wait * 2); go(i + 1); }
+      else if (++slow >= 2) {
+        if (i < last) go(i + (ms > target * 1.5 ? 2 : 1));
+        else { target = ms; held = 0; slow = calm = 0; wait = 2; }
+      }
+    };
+    return { get scale() { return steps[i]; }, get target() { return target; }, tick(ms) {
+      if (ms > 250) { times = []; sum = 0; skip = 5; } // (the page was away)
+      else if (skip > 0) skip--;
+      else if (times.push(ms), (sum += ms) >= 1000) {
+        const t = times.sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(times.length * 0.9))); // (a hitch or two don't count)
+        times = []; sum = 0; judge(t.reduce((a, b) => a + b, 0) / t.length);
+      }
+      return steps[i];
+    } };
+  };
+  const RES = [['auto', 'Auto'], [1, 'Sharpest'], [0.75, 'Sharp'], [0.5, 'Medium'], [0.35, 'Chunky']];
   const SHADOWS = [['best', 'Best'], ['soft', 'Soft'], ['simple', 'Simple']];
   // (the short side first, so turning the device doesn't matter)
   const key = () => { const s = [screen.width, screen.height].map(Math.round).sort((a, b) => a - b); return `ys-picture-${s[0]}x${s[1]}`; };
   const known = (list, v) => list.some(([k]) => k === v);
-  const P = YS.picture = { res: 1, shadows: 'best' };
-  const take = o => { if (o && known(RES, o.res)) P.res = o.res; if (o && known(SHADOWS, o.shadows)) P.shadows = o.shadows; };
+  const P = YS.picture = { res: 1, pick: 'auto', shadows: 'best' };
+  let auto = null; // (started afresh when picked. Never under 0.7 of a page's pixel a side, or a screen that isn't dense turns to mush)
+  P.tick = ms => { if (P.pick !== 'auto') return; if (!auto) auto = YS.AutoSharp(Math.max(0.5, 0.7 / Math.min(2, window.devicePixelRatio || 1))); P.res = auto.tick(ms); };
+  const take = o => { if (o && known(RES, o.res)) { if (o.res !== P.pick) { P.pick = o.res; auto = null; } P.res = P.pick === 'auto' ? auto ? auto.scale : 1 : P.pick; } if (o && known(SHADOWS, o.shadows)) P.shadows = o.shadows; };
   try { take(JSON.parse(YS.store.get(key()))); } catch (e) { /* unreadable: the defaults */ }
-  P.set = o => { take(o); YS.store.set(key(), JSON.stringify({ res: P.res, shadows: P.shadows })); };
+  P.set = o => { take(o); YS.store.set(key(), JSON.stringify({ res: P.pick, shadows: P.shadows })); };
 
   let box = null, cog = null, raf = 0;
   const rows = [];
@@ -24,7 +61,7 @@
     for (const [v, label] of list) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
       b.onclick = () => { P.set({ [k]: v }); show(); };
-      rows.push(() => b.setAttribute('aria-pressed', String(P[k] === v))); r.append(b);
+      rows.push(() => b.setAttribute('aria-pressed', String((k === 'res' ? P.pick : P[k]) === v))); r.append(b);
     }
     box.append(h, r);
   };

@@ -173,7 +173,7 @@ exactly the game a person does:
   `match.place`; `match.fan`, `match.cords` and `match.cooker` are null where there is none, so anything using them
   checks, and `match.switches()` says which switches there are. **To add a place**: a file like kitchen.js that sets `YS.PLACES.<id>`,
   listed after places.js everywhere kitchen.js is in build.json; its id in `LIVE_GAMES` in server.py (restart it);
-  and a link to `climb.html?place=<id>`. The page's hint still talks about the kitchen's things, wherever it is.
+  and a link to `climb.html?place=<id>`.
 - **house.js** `YS.PLACES.house`, what `climb.html` opens: the kitchen's own solids with a sink, dishwasher and bin put in (washing.js; `run` in kitchen.js names what they
   move or cut) and a doorway cut through its left
   wall (`left` in kitchen.js names the wall and skirting board), the living room beyond, and through that one's back wall the bedroom (bedroom.js, `YS.bedroom`), and behind that the bathroom (bathroom.js, `YS.bathroom`), all one world. A place of several rooms
@@ -208,7 +208,7 @@ exactly the game a person does:
   `feel(kind)` (toasts, sound and rumble for a person; nothing, or a little dance, for a robot).
 - **pilot.js** `YS.HumanPilot(driver, {...})`: keys, mouse, touch, the on-screen buttons and a game controller,
   all turned into the verbs above. `pilot.drive(otherDriver)` puts the same hands on another spider's controls.
-  `pilot.mode` ('keys', 'pad', 'touch'; also `<body data-input>`) is whatever was used last: it picks the hint and the
+  `pilot.mode` ('keys', 'pad', 'touch'; also `<body data-input>`) is whatever was used last: it picks the
   buttons' little labels (keys, or the Xbox letters in their colours; LT is Eyes), and `pilot.say(id)` names a button in a message.
   Touch: two sticks drawn where a thumb lands, walk (left half) and look (right half, faster pushed further); Leap is a
   stick while held: sideways turns the aim, up leaps far, down short. A quick tap of any leap control (Leap, Space, a click,
@@ -507,8 +507,10 @@ focus and a soft one over the casters (fitted the first frame, `up` higher for t
 focus (a scene with no edge, like the crossing's road), sets `g.fill` and `g.ssao`, and draws the occlusion's view;
 false when the GPU can't or the player picked simple shadows (then fall back to `g.shadows`). Items with `o.far` (`YS.decorRocks`) cast nothing. The
 school passes walls as casters even while they're cut away, its window wall in pieces round the glass.
-**YS.picture** (`res`, `shadows`, `set`): the player's picks from the cog menu, read every frame, so they change as you
-watch. `g.resize` draws `res` of the usual resolution per side (itself capped at 2x: an iPad has 3-4 times a phone's
+**YS.picture** (`res`, `pick`, `shadows`, `set`): the player's picks from the cog menu, read every frame, so they change as you
+watch. Sharpness starts on 'auto': `YS.AutoSharp` (picture.js) goes by the time between frames, fed by `YS.loop`, and steps `res`
+between 1 and 0.5 to keep to 60 a second; where fewer pixels don't help (a tablet saving its battery) it stays sharp. When timing or
+comparing pictures, pick a number first: `YS.picture.set({ res: 1 })`. `g.resize` draws `res` of the usual resolution per side (itself capped at 2x: an iPad has 3-4 times a phone's
 pixels, all shaded). `shadows`: 'best' (maps + `g.ssao`), 'soft' (maps), 'simple' (neither: `light.frame` returns false,
 as does the kitchen's `S.sun`, and `g.noMaps()` frees the maps). Saved in `YS.store` under the screen's size, since a
 player's saves follow them between devices. `wardrobe-link.js` adds the cog; a page without it calls `YS.picture.button(el)`.

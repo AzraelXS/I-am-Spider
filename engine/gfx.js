@@ -627,8 +627,8 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
       gl.enableVertexAttribArray(aN); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     };
     // half size, or a third where the picture is drawn dense (an iPad's or a phone's, 1.5 pixels or more to each of the
-    // page's): the shading is soft, so there it keeps as many pixels to the page's as an ordinary screen gets
-    const nookScale = () => g.W / Math.max(1, canvas.clientWidth) >= 1.49 ? 1 / 3 : 0.5;
+    // page's, unless the sharpness is turned right down): the shading is soft, so there it keeps as many pixels to the page's as an ordinary screen gets
+    const nookScale = () => (window.devicePixelRatio || 1) >= 1.49 && g.W / Math.max(1, canvas.clientWidth) > 1.1 ? 1 / 3 : 0.5;
     g.viewDepth = (items, cam, scale = nookScale()) => {
       const w = Math.max(1, Math.round(g.W * scale)), h = Math.max(1, Math.round(g.H * scale)), A = g.ssao;
       A.ready = null;

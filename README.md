@@ -19,5 +19,24 @@ python3 server.py
 Then open http://localhost:8010. Everyone who opens the game from the same server shares it. Opening
 `play/index.html` straight from disk works too, for playing alone.
 
+## Controls
+
+| | Keyboard and mouse | Touch | Controller |
+|---|---|---|---|
+| Walk | WASD (Shift: sneak) | left thumb (gently: sneak) | left stick (gently: sneak) |
+| Look | click, then the mouse (Esc frees it) | right thumb | right stick |
+| Leap; hold to aim | Space or click; mouse up or down for how far | Leap; push up or down for how far | A or RT; right stick for how far |
+| Glue a safety line, or fix it as a web | E | Web | X or RB |
+| Snip the line or a strand | X | Snip | B or LB |
+| Uppies; hold to wave | Q | Uppies | Y |
+| Lamp, fan, hob from anywhere | L, F, O | Remote | D-pad up, right, down |
+| See what a spider's eyes see | V | Eyes | LT |
+| Bring a robot | B | Robot | |
+| Your robot: drive, treat, send home, see its brain | G, T, H, N | Drive, Treat, Home, Brain | |
+| Back to the start; sound | R; M | Reset; Sound | View; Menu |
+
+Things to try: hang off a fan blade on a safety line, then switch the fan on. Crawl into the kettle and switch the hob on.
+Grab one of the two chains under the lamp and dangle.
+
 [ENGINE.md](ENGINE.md) explains how the code is laid out. The engine, server and robot brains grew up in the
 [Yeet Spider Arcade](https://github.com/AzraelXS/yeet-spider-arcade).

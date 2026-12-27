@@ -11,7 +11,7 @@
   // requestAnimationFrame loop with clamped dt (seconds)
   YS.loop = fn => {
     let last = performance.now();
-    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; fn(dt, now); requestAnimationFrame(tick); };
+    const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); if (YS.picture) YS.picture.tick(now - last); last = now; fn(dt, now); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   };
 })(globalThis.YS = globalThis.YS || {});

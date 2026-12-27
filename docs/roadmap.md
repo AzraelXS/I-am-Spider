@@ -23,7 +23,7 @@ kitchen was checked to play exactly as before: 6000 frames of the replay, every 
 
 Still to do, when there is a second place to do it for:
 
-- A way to pick a place (the Play menu), a hint that fits it, and a best score for each.
+- A way to pick a place (the Play menu), and a best score for each.
 - Rooms with a code to share with friends. (Now everyone in the same place is in one room.)
 - Another room: give it a `cell` and its doorway a `hole` in the place's `air` (places.js) and the rest follows: what walls hide,
   where lamplight goes, robots following from any room, flies. (Tried in a made-up house of five rooms in a loop, 2026-12-26.)

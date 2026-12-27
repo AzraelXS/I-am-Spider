@@ -69,14 +69,6 @@ const roomTick = () => {
   const p = driven.sp.p, i = YS.roomOf(KIT.air, p), r = rooms[i];
   if (i !== roomIn && [0, 2].every(a => p[a] > r.min[a] - 5 && p[a] < r.max[a] + 5)) { roomIn = i; YS.ui.toast('The ' + r.name, 1100); }
 };
-const hideHint = () => $('hint').classList.add('gone');
-// the hint also goes once the spider has walked a few centimetres, or after half a minute
-let hintFrom = null, hintT = 0;
-const hintTick = dt => {
-  if ($('hint').classList.contains('gone')) return;
-  hintFrom = hintFrom || sp.p.slice();
-  if ((hintT += dt) > 30 || len(sub(sp.p, hintFrom)) > 3) hideHint();
-};
 // playing together, a reset only takes back this spider's strands and leaves the shared flies be
 const reset = () => {
   if (drivenBot) { const b = drivenBot; match.reset(b.d, match.drivers.indexOf(b.d) + 2, false); view.t = b.d.sp.p.slice(); return; } // driving: the robot goes back to the start
@@ -111,8 +103,7 @@ const { pad, keys, rumble, locked, coarse } = pilot, ups = me.ups;
 // what this page's spider does, told to the player
 me.say = (m, ms) => YS.ui.toast(m, ms);
 me.feel = (kind, x) => {
-  if (kind === 'leap') hideHint();
-  else if (kind === 'flip') sfx.click();
+  if (kind === 'flip') sfx.click();
   else if (kind === 'eat') { YS.store.best('ys-climb-best', me.caught); sfx.crunch(); rumble(x.gold ? 0.8 : 0.4, 0.6, 160); }
   else if (kind === 'fling') rumble(0.6, 0.6, 250);
   else if (kind === 'lineCut') rumble(0.3, 0.3, 120);
@@ -276,7 +267,7 @@ function brainOpen() {
   brainOf = b; b.bp.keep = brainKeep = []; brainN = -1; brainT = 0; pickN = null;
   tops = b.bp.net.sizes.map(n => Array.from({ length: n }, () => []));
   brainView.set(b.bp.net);
-  $('brainpanel').hidden = false; $('brainbtn').setAttribute('aria-pressed', 'true'); hideHint();
+  $('brainpanel').hidden = false; $('brainbtn').setAttribute('aria-pressed', 'true');
   $('neuron').textContent = 'Tap a dot to learn what it does.'; $('moments').classList.add('none');
 }
 function brainClose() {
@@ -527,7 +518,7 @@ function toggleSound() { sfx.toggle(); $('snd').setAttribute('aria-pressed', Str
 $('snd').setAttribute('aria-pressed', String(sfx.on));
 
 YS.loop(dt => {
-  hintTick(dt); roomTick();
+  roomTick();
   if (rec && rec.on && !crew.alone()) rec.stop('crew'); // someone else is here: their spiders can't be replayed
   let step = rec ? rec.begin(dt) : dt;
   match.step(step); // everyone moves, the fan turns, the flies fly (match.js)

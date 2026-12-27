@@ -3,7 +3,7 @@
 //   const pilot = YS.HumanPilot(driver, { canvas, reset, toggleSound, robot, wheel, treat, zoomRange, zoom(f) })   driver.pilot = pilot
 //   pilot.drive(otherDriver)   the same hands on another spider's controls (taking the wheel of a robot), and back
 // Holding a leap, looking up and down (mouse, right stick) sets how far it goes, with the arc to show it.
-// What the player last used (P.mode: 'keys', 'pad' or 'touch', also on <body data-input>) picks the hint and the
+// What the player last used (P.mode: 'keys', 'pad' or 'touch', also on <body data-input>) picks the
 // little labels on the buttons: keyboard keys, or the controller's own buttons (Xbox letters in their colours).
 // Touch: two sticks that sit where a thumb comes down (a ring and a knob, resting faint where they'd be): the left
 // half walks, the right half looks (pushed further, it turns faster). Leap is a stick too: hold it and push sideways to
@@ -25,15 +25,10 @@
     const P = { keys, coarse, pad: { move: [0, 0], sneak: false, held: {}, on: false } }, pad = P.pad;
     // ---- what the player is using: keyboard and mouse, a controller, or touch ----
     const PAD = { leap: ['a', 'A'], uppies: ['y', 'Y'], glue: ['x', 'X'], cut: ['b', 'B'], reset: ['sys', '\u29C9'], snd: ['sys', '\u2630'], eyes: ['sys', 'LT'], rlight: ['dpad', '\u2191'], rfan: ['dpad', '\u2192'], rhob: ['dpad', '\u2193'] };
-    const HINT = {
-      keys: $('hint').textContent,
-      pad: 'Left stick walks (gently to sneak), right stick looks. Tap A or RT for a big leap, or hold it to aim (right stick up or down: further or shorter), let go to leap. X webs, B snips, LT shows what the spider\u2019s eyes see. Tap Y for uppies, hold Y and use the right stick to wave. The D-pad is your spider remote: up for the lamp, right for the fan, down for the hob. Hang off a fan blade on a safety line, then press right for a carnival ride! Or crawl into the kettle and press down for a surprise! The two chains under the lamp work too: grab one and dangle!',
-      touch: 'Hunt the robot flies! Left thumb walks (push gently to sneak), right thumb looks. Tap Leap for a big leap, or hold it to aim: push your thumb sideways to turn, up to leap far, down to leap short, then let go. Web glues a safety line. Tap Uppies to wave hello, or hold it and drag. With a robot along, Drive takes its wheel, Treat tosses it a treat and Home sends it home. Eyes shows what a spider\u2019s eyes see. Remote works the lamp, the fan and the hob from anywhere: hang off a fan blade on a safety line, then switch the fan on for a carnival ride! Or crawl into the kettle and switch the hob on for a surprise! The two chains under the lamp work too: grab one and dangle! Fell a long way? Reset takes you back up.',
-    };
     for (const k of document.querySelectorAll('button kbd')) k.dataset.key = k.textContent;
     P.mode = null;
     P.use = m => {
-      if (m === P.mode) return; P.mode = m; document.body.dataset.input = m; $('hint').textContent = HINT[m];
+      if (m === P.mode) return; P.mode = m; document.body.dataset.input = m;
       for (const k of document.querySelectorAll('button kbd')) {
         const g = m === 'pad' && PAD[k.parentElement.id];
         k.className = g ? 'pad ' + g[0] : ''; k.textContent = g ? g[1] : k.dataset.key; k.hidden = m === 'pad' && !g;

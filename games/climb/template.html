@@ -52,7 +52,6 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   #uppies{right:calc(var(--sr) + var(--big) + 16px);bottom:calc(var(--sb) + var(--ly) + 76px)}
   #glue{right:calc(var(--sr) + var(--lx) + 72px);bottom:var(--sb)}
   #cut{right:calc(var(--sr) + var(--lx) + 78px);bottom:calc(var(--sb) + var(--sm) + 14px)}
-  #hint{top:max(84px,calc(env(safe-area-inset-top) + 74px));bottom:auto;max-width:min(560px,calc(100% - 40px))}
   .stick.walk{translate:max(90px,calc(env(safe-area-inset-left) + 80px)) calc(100dvh - var(--sb) - var(--ly))}
   .stick.look{translate:calc(100vw - var(--sr) - var(--lx)) calc(100dvh - var(--sb) - var(--ly))}
 }
@@ -63,7 +62,6 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   .zoomer .ztrack{height:100%}
   .zoomer .ztrack::before{left:14px;right:14px;top:50%;bottom:auto;width:auto;height:4px;margin:-2px 0 0}
   .zoomer .ztrack i{top:50%;left:calc(14px + (1 - var(--t)) * (100% - 28px))}
-  #hint{font-size:12px;top:max(64px,calc(env(safe-area-inset-top) + 54px));max-width:min(460px,calc(100% - 420px))}
   .stick.walk{translate:max(84px,calc(env(safe-area-inset-left) + 74px)) calc(100dvh - var(--sb) - var(--ly))}
 }
 #gaze{position:fixed;left:-13px;top:-13px;width:26px;height:26px;box-sizing:border-box;border:2px solid rgba(255,255,255,.6);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35)}
@@ -80,7 +78,6 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 #eyepanel figcaption{font-size:13px;font-weight:700;color:var(--acc);padding:0 4px 4px}
 #eyecv{position:static;display:block;width:100%;height:auto;aspect-ratio:5/3;touch-action:auto}
 .dock .row{flex-wrap:wrap}.dock .row>button{flex:1 0 auto}
-#hint{--hint-gap:122px} /* the dock's buttons take two rows */
 #brainpanel{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(84px,calc(env(safe-area-inset-top) + 74px));bottom:150px;width:min(460px,48vw);display:grid;grid-template-rows:auto 1fr auto auto;gap:4px;background:rgba(13,19,30,.93);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 8px;z-index:2}
 #brainpanel header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #brainpanel header b{color:var(--acc);font-size:14px}
@@ -93,7 +90,6 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 #ys-wardrobe{pointer-events:auto;display:inline-block;margin:2px 0 6px;font-weight:700;font-size:14px;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:6px 12px}
 #startbtn{pointer-events:auto;min-height:0;font-size:14px;padding:6px 12px;margin:2px 0 6px 6px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
 #startbox{z-index:6;display:grid;gap:8px;max-width:calc(100% - 24px)}#startbox[hidden]{display:none}#startbox h3{margin:0 0 4px}
-body:has(#startbox:not([hidden])) #hint{visibility:hidden}
 #startbox{width:min(400px,calc(100% - 24px))}#startbox button{min-height:56px;white-space:normal;text-align:left;padding:8px 16px}#startbox small{display:block;font-weight:500;font-size:13px;opacity:.75}
 #startbox button[aria-pressed=true]{outline:2px solid var(--acc)}
 #recdot{font-size:13px;font-weight:700;color:#ffb3a8;margin-top:2px}#recdot::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5a4a;margin-right:6px;vertical-align:1px;animation:recblink 2s infinite}
@@ -107,7 +103,6 @@ body:has(#startbox:not([hidden])) #hint{visibility:hidden}
   <div><h1>I am <b>Spider</b></h1><a id="ys-wardrobe" href="index.html">Wardrobe</a><button id="startbtn" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="startbox"></button><button id="sideways" hidden>Sideways</button><div id="status">Booting servos</div><div id="recdot" hidden title="This hunt is being recorded so the robot gym can learn from it (the grown-up’s switch in the Wardrobe)">Recording for the robot gym</div><div id="crew"></div></div>
   <div class="card"><div>Flies<strong id="flies">0</strong></div><div>Line<strong id="line">none</strong></div></div>
 </div>
-<div id="hint">Hunt the robot flies! Click to look around, WASD to walk on anything (A and D crab-walk sideways, S backs up), Shift to sneak up. Tap Space (or click) for a big leap, or hold it to aim: move the mouse up or down while holding to leap further or shorter, release to leap. Looking up or down, your spider sits back or leans to see. E glues a safety line, E again fixes it as a web strand. X snips the line or a nearby strand. Tap Q for uppies, or hold Q and move the mouse to wave your front legs. Walk up the wall to the switch by the window and bump a lever to work the lamp or the fan, or do it from anywhere with your spider's remote: L for the lamp, F for the fan (or the Remote button). Hang off a fan blade on a safety line, then press F for a carnival ride! Two chains hang under the lamp, yellow for the light and blue for the fan: climb onto one, or jump off it on a line, and it clicks. The switch on the back of the cooker's hob (O on the remote) lights its rings: flies that buzz over them go up in smoke, but keep your own feet off! Crawl into the kettle (under its lid, or up the spout) and have the hob switched on for a surprise! With a robot along, G takes its wheel (G again gives it back), T tosses it a treat and H sends it home. V shows what a spider's eyes see, and N shows a learned robot's brain thinking. R takes you back to where you started; the Start button picks which room that is. In the bedroom, crawl out of the toadstool hut and through the open door, and look for flies in the feeding cups. M mutes. Esc frees the mouse.</div>
 <div id="startbox" class="modal" role="dialog" aria-label="Where to start" hidden><h3>Where do you wake up?</h3></div>
 <div id="freed" hidden>Mouse is steering the camera. Press Esc to free it for the buttons.</div>
 <div id="tags" aria-hidden="true"></div>
