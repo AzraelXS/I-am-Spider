@@ -891,14 +891,13 @@ p.lead{color:var(--dim);margin:4px 0 18px}
   const DOORS = 4; // the most doorways out of a lamp's room the shader looks at
   // vO: the vertex in the part's own frame, scaled to world size, so glitter flakes stick to the part as it moves
   // vS0, vS1: where the vertex lands in the two shadow maps (0: the fine one, 1: the wide one), nudged out along its
-  // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. vS2: in the lamp's map (a perspective one,
-  // whose texels grow with distance from the lamp at uLP, so its nudge does too). vS3: the same for the second lamp
-  const VS = `attribute vec3 aP,aN,aC;uniform mat4 uM,uVP,uSV0,uSV1,uSV2,uSV3;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLP2;
-varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;void main(){vC=aC;vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
+  // normal by a texel or two (uSI.y) so a lit face doesn't shade itself. (The lamps' maps are looked up in the other shader)
+  const VS = `attribute vec3 aP,aN,aC;uniform mat4 uM,uVP,uSV0,uSV1;uniform mat3 uNM;uniform float uShadow;uniform vec3 uL;uniform vec4 uSI0,uSI1;
+varying vec3 vN,vW,vO,vS0,vS1,vC;void main(){vC=aC;vec4 w=uM*vec4(aP,1.);if(uShadow>.5){w.xyz-=uL*((w.y-.015)/uL.y);}
 vO=aP*vec3(length(uM[0].xyz),length(uM[1].xyz),length(uM[2].xyz));
 vW=w.xyz;vN=uNM*aN;vec3 wn=normalize(vN);
 vS0=(uSV0*vec4(w.xyz+wn*uSI0.y,1.)).xyz*.5+.5;vS1=(uSV1*vec4(w.xyz+wn*uSI1.y,1.)).xyz*.5+.5;
-vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*uSI3.y*length(w.xyz-uLP2.xyz),1.);gl_Position=uVP*w;}`;
+gl_Position=uVP*w;}`;
   // uChk: 0 plain · 1 lab grid checker · 2 mowed turf stripes with a lighter green disc (uGreen = x,z,radius), dark below y=0
   // · tiles in centimetre units, on any face: 3 floor tiles (30 cm) · 4 wall tiles (10 cm) · 5 ceiling panels (60 cm) · 6 wallpaper stripes (10 cm)
   // uFin (paint finish): 0 glossy · 1 metal (colour-tinted, soft reflections) · 2 mirror (sharp chrome reflections)
@@ -908,7 +907,9 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // uFill: how much of the main light still reaches what its shadow maps say is shaded (light bounced in from the sky).
   // The lamp (g.lamp): a spotlight pointing down from uLP.xyz, colour uLC (black: off), fading out with distance past
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
-  // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
+  // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that). A point is looked up in it nudged out along
+  // its normal, so a lit face doesn't shade itself: more the further off (a texel is wider there) and the more aslant the
+  // light, and not at all face on. (A nudge as high as a pencil is thick, and the pencil has no shadow: it floats)
   // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
   // uSun: 0 in a room the sun never gets to (g.roomLight)
   // uCell, uDoors (and 2, the second lamp's): the room a lamp is in (x from, to, z from, to) and the doorways out of it
@@ -917,8 +918,8 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
-  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uSun,uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
-uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uCell,uCell2,uDoors[${DOORS}],uDoors2[${DOORS}];
+  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uSun,uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
+uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform mat4 uSV2,uSV3;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uCell,uCell2,uDoors[${DOORS}],uDoors2[${DOORS}];
 bool walled(vec4 c,vec4 D[${DOORS}],vec3 p){if(vW.x>=c.x&&vW.x<=c.y&&vW.z>=c.z&&vW.z<=c.w)return false;
 for(int i=0;i<${DOORS};i++){vec4 d=D[i];bool z=d.w<0.;float w=z?vW.z:vW.x,q=(d.x-w)/((z?p.z:p.x)-w);if(q>0.&&q<1.){vec3 e=mix(vW,p,q);float a=z?e.x:e.z;if(a>d.y&&a<d.z&&e.y<abs(d.w))return false;}}return true;}
 float occl(vec3 n){float a=1.;for(int i=0;i<24;i++){if(float(i)>=uAON)break;vec3 r=uAO[i].xyz-vW;float l=length(r),R=uAO[i].w;
@@ -930,10 +931,10 @@ float sun(){if(uSun<.5)return 0.;float k=1.,w=0.;
 if(uSI0.w>.5){vec2 e=min(vS0.xy,1.-vS0.xy);w=clamp(min(e.x,e.y)*14.,0.,1.)*step(vS0.z,1.);if(w>0.)k=pcf(uSM0,vS0,uSI0);}
 if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&vS1.z<1.)c=pcf(uSM1,vS1,uSI1);k=mix(c,k,w);}
 return k;}
-vec3 lamp(vec3 n,vec3 v,highp sampler2D m,vec4 s,vec4 I,vec4 P,vec4 K,vec3 C,bool W,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
+vec3 lamp(vec3 n,vec3 v,highp sampler2D m,mat4 V,vec4 I,vec4 P,vec4 K,vec3 C,bool W,out float ls){ls=0.;if(C.r+C.g+C.b<=0.)return vec3(0.);
 vec3 lv=P.xyz-vW;float ld=length(lv);lv/=ld;float ln=max(dot(n,lv),0.),cone=smoothstep(K.y,K.z,lv.y);if(ln*cone<=0.)return vec3(0.);
 if(W)return vec3(0.);
-float k=1.;if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
+float k=1.;vec4 s=V*vec4(vW+n*I.y*ld*sqrt(1.-ln*ln),1.);if(I.w>.5&&s.w>0.){vec2 uv=s.xy/s.w*.5+.5;if(min(min(uv.x,uv.y),1.-max(uv.x,uv.y))>0.)k=pcf(m,vec3(uv,ld*P.w),vec4(I.x,0.,ld*I.z,1.));}
 float a=cone*k/(1.+ld*ld/(K.x*K.x));ls=a*pow(max(dot(n,normalize(v+lv)),0.),36.);return C*ln*a;}
 vec3 h3(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}
 void main(){if(uShadow>.5){gl_FragColor=vec4(.02,.03,.05,.3);return;}
@@ -944,7 +945,7 @@ if(uChk>5.5){b*=mix(.93,1.,mod(floor(q.x/S),2.));}else{float c=mod(floor(q.x/S)+
 if(uChk>1.5&&uChk<2.5){if(vW.y<-.05){b*=.32;}else if(n.y>.5){float g=length(vW.xz-uGreen.xy);if(g<uGreen.z){b*=1.18;}else{b*=mix(.9,1.,mod(floor(vW.z*.25),2.));}}}
 float ao=min(uAON>0.?occl(n):1.,uSA.w>0.?1.-uSA.w*(1.-texture2D(uSM3,gl_FragCoord.xy*uSB.xy).r):1.);
 float d=max(dot(n,-uL),0.);float sh=d>0.?sun():1.;d*=uFill*ao+(1.-uFill)*sh;float hemi=.5+.5*n.y;
-vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,vS2,uSI2,uLP,uLK,uLC,walled(uCell,uDoors,uLP.xyz),ls)+lamp(n,v,uSM4,vS3,uSI3,uLP2,uLK2,uLC2,walled(uCell2,uDoors2,uLP2.xyz),l2);ls+=l2;
+vec3 v=normalize(uCam-vW);float ls,l2;vec3 lmp=lamp(n,v,uSM2,uSV2,uSI2,uLP,uLK,uLC,walled(uCell,uDoors,uLP.xyz),ls)+lamp(n,v,uSM4,uSV3,uSI3,uLP2,uLK2,uLC2,walled(uCell2,uDoors2,uLP2.xyz),l2);ls+=l2;
 vec3 lit=(vec3(.16,.2,.28)+hemi*vec3(.22,.24,.27))*ao+d*vec3(1.,.93,.82)*.8+lmp;
 vec3 h=normalize(v-uL);float nv=max(dot(n,v),0.);float fr=pow(1.-nv,3.);
 float sp=pow(max(dot(n,h),0.),36.)*sh+ls*.6;vec3 r=reflect(-v,n);
@@ -968,9 +969,11 @@ gl_FragColor=vec4(col,uAlpha);}`;
   // a shadow map's picture: how far the light reaches at each texel, 0..1 in base 256 across the four 8-bit channels
   // (w the top digit), each a whole number of 255ths so the GPU's rounding to 8 bits keeps it exact
   // (a lamp's map: distance from the lamp, times uLP.w = 1 / its reach)
-  const DVS = `attribute vec3 aP;uniform mat4 uM,uLVP;uniform vec4 uLP;varying float vZ;void main(){vec4 w=uM*vec4(aP,1.),p=uLVP*w;
-vZ=uLP.w>0.?length(w.xyz-uLP.xyz)*uLP.w:p.z*.5+.5;gl_Position=p;}`;
-  const DFS = `precision highp float;varying float vZ;void main(){float v=clamp(vZ,0.,.99999);
+  const DVS = `attribute vec3 aP;uniform mat4 uM,uLVP;uniform vec4 uLP;varying vec4 vD;void main(){vec4 w=uM*vec4(aP,1.),p=uLVP*w;
+vD=vec4(w.xyz-uLP.xyz,p.z*.5+.5);gl_Position=p;}`;
+  // (a distance is worked out at each pixel: blended from a face's corners, it comes out much too far in the middle of a big
+  // one near by, a table top under the camera: no nook where the mug stands on it)
+  const DFS = `precision highp float;varying vec4 vD;uniform vec4 uLP;void main(){float v=clamp(uLP.w>0.?length(vD.xyz)*uLP.w:vD.w,0.,.99999);
 vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragColor=r*(256./255.);}`;
 
   // a made-up photo studio for shiny paint to reflect: bright sky, a hot sun where the scene light comes from,
@@ -1413,7 +1416,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       m.renderSpot = (items, { p, half, far }, still) => {
         const tx = 2 * Math.tan(half) / size; // a texel's width, per cm from the lamp
         m.VP = YS.math.mm(YS.math.persp(2 * half, 1, 0.5, far), YS.math.look(p, add(p, [0, -1, 0]), [0, 0, 1]).m);
-        m.spot = true; m.far = far; m.nudge = 2 * tx; m.bias = 1.5 * tx / far;
+        m.spot = true; m.far = far; m.nudge = 2 * tx; m.bias = 0.5 * tx / far;
         return still ? keep(still, items, [...p, 1 / far], true) : draw(items, [...p, 1 / far]);
       };
       m.draw = draw;
