@@ -68,12 +68,19 @@
       }
       return null;
     }
+    // AIR.bowls: [{p, n}], feeding cups. A new fly is as like as not put in an empty one, and sits there till a spider scares it
+    const inBowl = () => {
+      if (!AIR.bowls || rnd() >= 0.5) return null;
+      const b = AIR.bowls[Math.floor(rnd() * AIR.bowls.length)];
+      return list.some(f => f.state !== 'gone' && f.p && len(sub(f.p, b.p)) < 3) || spiders0.some(s => len(sub(s.p, b.p)) < 5) ? null : b;
+    };
     function spawn(fl, far) {
       const gold = rnd() < F.GOLD, room = ROOMS ? ROOMS[Math.floor(rnd() * ROOMS.length)] : AIR;
       Object.assign(fl, {
         state: 'fly', p: openSpot(far, 12, room), v: [0, 0, 0], goal: null, path: null, spot: null, best: Infinity, stuckT: 0, timer: 0, alarm: -1, gold, feel: 0,
         paint: gold ? '#ffcf4a.chrome.glitter' : PAINT[Math.floor(rnd() * PAINT.length)], seed: rnd() * 100, up: [0, 1, 0], fwd: [0, 0, 1],
       });
+      const b = inBowl(); if (b) Object.assign(fl, { state: 'land', p: b.p.slice(), up: b.n.slice(), fwd: [Math.sin(fl.seed), 0, Math.cos(fl.seed)], timer: 600 });
     }
     for (let i = 0; i < (AIR.flies || F.COUNT); i++) { const fl = {}; spawn(fl); list.push(fl); }
     // path: where it goes after its goal (the far side of a door)

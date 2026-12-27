@@ -142,7 +142,7 @@ function Clip(box) {
     S.room(cam); g.drawAll(fan); g.drawAll(ck); if (!mapped) g.blended(() => S.shadows(sp)); S.splash(M.splashes); S.strands(); S.lineOf(sp);
     g.drawAll(parts);
     g.drawAll(flies);
-    g.blended(() => { S.hobGlow(M.cooker); S.steam(M.t); }); S.glass(M.fan);
+    g.blended(() => { S.hobGlow(M.cooker); S.steam(M.t); }); S.clear(); S.glass(M.fan);
   }
   return C;
 }

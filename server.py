@@ -298,7 +298,7 @@ class Recordings:
     """Fly hunt recordings: one folder a player, one file a take (a JSON line for each part the page sends), and
     index.json with each take's seconds. Only numbers, the control words and the senses (base64) get in."""
 
-    KEYS = {'v', 'seed', 'layout', 'secs', 'frames', 'samples', 'end', 'part', 'take', 'bot', 'pick', 'place'}
+    KEYS = {'v', 'seed', 'layout', 'secs', 'frames', 'samples', 'end', 'part', 'take', 'bot', 'pick', 'place', 'start'}
 
     def __init__(self, path):
         self.path = path
@@ -348,6 +348,10 @@ class Recordings:
             if not (isinstance(b['place'], str) and RECORD_PLACE.match(b['place'])):
                 return None
             out['place'] = b['place']
+        if 'start' in b:  # and which of its starting places the spider began at
+            if not (isinstance(b['start'], str) and RECORD_PLACE.match(b['start'])):
+                return None
+            out['start'] = b['start']
         if 'end' in b:
             if not (isinstance(b['end'], str) and RECORD_WORD.match(b['end'])):
                 return None

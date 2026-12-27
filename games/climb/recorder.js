@@ -88,7 +88,7 @@
       if (!frames.length && !end) return;
       const all = new Int8Array(senses.length * YS.SENSES.size); senses.forEach((q, i) => all.set(q, i * YS.SENSES.size));
       const part = { take: R.take, part: R.part++, v: VERSION, layout: YS.SENSES.size, secs: r3(secs), frames, samples: { n: senses.length, senses: b64(new Uint8Array(all.buffer)), acts } };
-      if (R.part === 1) { part.seed = R.seed; part.place = match.place.id; }
+      if (R.part === 1) { part.seed = R.seed; part.place = match.place.id; if (match.home.id) part.start = match.home.id; }
       if (end) part.end = end;
       frames = []; senses = []; acts = []; secs = 0;
       opt.send(part, last);
@@ -167,7 +167,7 @@
   YS.ClimbReplay = function (parts) {
     parts = parts.slice().sort((a, b) => a.part - b.part);
     const seed = parts[0].seed, rnd = YS.seeded(seed);
-    const match = YS.ClimbMatch({ rnd, place: parts[0].place }); // (takes from before there were places: the kitchen's)
+    const match = YS.ClimbMatch({ rnd, place: parts[0].place, start: parts[0].start }); // (takes from before there were places: the kitchen's)
     const sp = match.climber(), me = match.add(YS.ClimbDriver(sp, match, { rnd }));
     sp.web = null;
     const crew = match.crew = YS.ClimbTogether(sp, match.sdf, match.flies, null, match.fan, { offline: true, place: match.place });

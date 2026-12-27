@@ -1,7 +1,7 @@
 # I am Spider
 
 A standalone game inspired by "I Am Cat", but you are a jumping spider: multiplayer-ready, never multiplayer-only.
-Kitchen and living room so far, then the whole house, a garage and a front yard (`docs/roadmap.md`). Robot spiders with learned
+Kitchen, living room and bedroom so far, then the whole house, a garage and a front yard (`docs/roadmap.md`). Robot spiders with learned
 brains are a lasting part of it, trained as the game grows.
 
 The code began as a copy of `~/Desktop/yeet-spider-arcade` (2026-12-26). That project is separate and still played:

@@ -1,5 +1,5 @@
-// climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, and the living room
-// through it. One world: you walk, leap or swing through, there is nothing to load.
+// climb · house: a place (places.js): the kitchen (kitchen.js) with a doorway cut in its left wall, the living room
+// through it, and through another in that one's back wall the bedroom (bedroom.js). One world: you walk, leap or swing through, there is nothing to load.
 // The kitchen by itself stays a place of its own: the robot gym's lessons and older recordings happen there.
 // Same frame as the kitchen, in centimetres: its left wall runs from x = -210 to -225, and the living room lies beyond.
 (function (YS) {
@@ -35,13 +35,17 @@
     ...[[-210, -208.5], [X1 - 1.5, X1]].flatMap(([a, b]) => [box(a, 0, D0 - TRIM, b, DOOR.top + TRIM, D0, C.white), box(a, 0, D1, b, DOOR.top + TRIM, D1 + TRIM, C.white), box(a, DOOR.top, D0, b, DOOR.top + TRIM, D1, C.white)]),
   ];
 
+  const BACK = [Z0 - W, Z0], BED = YS.bedroom({ H, W, wallZ: BACK, door: { x: [-308, -238], top: DOOR.top } }), BD = BED.door.hole.across, BH = (BACK[0] + BACK[1]) / 2; // (BH: the middle of the back wall)
+
   // ---- the living room ----
   const WALL = { e: 0.4, chk: 6 }; // (a little brighter than the kitchen's: the lantern only shines down)
   const shell = [
     box(X0, -W, Z0, X1, 0, Z1, C.floor, { spec: 0.35 }), box(X0, H, Z0, X1, H + W, Z1, C.ceil, { e: 0.42, chk: 5 }),
     ...side(X1, HALF, C.wall, WALL), box(X1, -W, Z0 - W, -210, H + W, wall.min[2], C.wall, WALL), // (the shared wall, and on past the kitchen's back corner)
-    box(X0 - W, -W, Z0 - W, X0, H + W, Z1 + W, C.wall, WALL), box(X0, -W, Z0 - W, X1, H + W, Z0, C.wall, WALL), box(X0, -W, Z1, X1, H + W, Z1 + W, C.wall, WALL),
-    box(X0, 0, Z0, X0 + 1.5, 10, Z1, C.cream), box(X0, 0, Z0, X1, 10, Z0 + 1.5, C.cream), box(X0, 0, Z1 - 1.5, X1, 10, Z1, C.cream),
+    box(X0 - W, -W, Z0 - W, X0, H + W, Z1 + W, C.wall, WALL),
+    // (the back wall, round the bedroom's doorway)
+    box(X0, -W, BH, BD[0] - J, H + W, Z0, C.wall, WALL), box(BD[1] + J, -W, BH, X1, H + W, Z0, C.wall, WALL), box(BD[0] - J, DOOR.top + J, BH, BD[1] + J, H + W, Z0, C.wall, WALL), box(X0, -W, Z1, X1, H + W, Z1 + W, C.wall, WALL),
+    box(X0, 0, Z0, X0 + 1.5, 10, Z1, C.cream), box(X0, 0, Z0, BD[0] - TRIM, 10, Z0 + 1.5, C.cream), box(BD[1] + TRIM, 0, Z0, X1, 10, Z0 + 1.5, C.cream), box(X0, 0, Z1 - 1.5, X1, 10, Z1, C.cream),
     box(X1 - 1.5, 0, Z0, X1, 10, D0 - TRIM, C.cream), box(X1 - 1.5, 0, D1 + TRIM, X1, 10, Z1, C.cream),
   ];
   // the window, wider than the kitchen's: glass in a frame, a deep sill, a ribbed radiator under it to climb, and
@@ -153,15 +157,16 @@
   const mid = (D0 + D1) / 2;
   YS.PLACES.house = {
     ...K, id: 'house', name: 'house', left: undefined,
-    solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things],
-    decor: [...K.decor, ...decor], lures: [...K.lures, ...lures],
+    solids: [...kitchen, ...doorway, ...shell, ...windowSide, ...sofa, ...table, ...tv, ...bookcase, ...piano, ...things, ...BED.solids],
+    decor: [...K.decor, ...decor, ...BED.decor], lures: [...K.lures, ...lures, ...BED.lures], hollows: [...K.hollows, ...BED.hollows], mirror: BED.mirror, exits: BED.exits,
+    starts: [BED.start, { id: 'living', name: 'The living room', about: 'on the coffee table, by the sandwich', spot: 'the coffee table', at: [-376, 41.9, -66] }, { id: 'kitchen', name: 'The kitchen', about: 'on the counter', spot: K.spot, at: K.start }],
     windows: [...K.windows, WIN], daylight: [...K.daylight, [-450, 71.5, Z1 - 8]], sunMap: 3072,
     // the paper lantern shines (it glows, e, so it throws no shadow and its light comes out from its middle), as wide as
     // its shadow map takes in: the whole floor, and the walls to a little over a metre up
-    lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 },
+    lantern: { p: LANTERN, c: [1.7, 1.25, 0.8], reach: 230, cone: [1.08, 1.22], simple: [0.6, 0.88], half: 1.25, far: 500 }, ledLamp: { ...BED.lamp, room: 2 },
     air: {
-      flies: 14, rooms: [{ ...K.air, name: 'kitchen', cell: { min: [HALF, -W, -170], max: [225, H + W, Z1 + W] } }, { name: 'living room', cell: { min: [X0 - W, -W, Z0 - W], max: [HALF, H + W, Z1 + W] }, min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }],
-      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]], hole: { axis: 0, at: [X1, -210], across: DOOR.z, y: [0, DOOR.top] } }], // each room's side of the doorway, and the hole itself
+      flies: 20, bowls: BED.bowls, rooms: [{ ...K.air, name: 'kitchen', cell: { min: [HALF, -W, -170], max: [225, H + W, Z1 + W] } }, { name: 'living room', cell: { min: [X0 - W, -W, BH], max: [HALF, H + W, Z1 + W] }, min: [X0 + 10, 8, Z0 + 5], max: [X1 - 10, 230, Z1 - 5], mid: [-450, 120, 60], top: 200 }, BED.room],
+      doors: [{ rooms: [0, 1], at: [[-190, 110, mid], [-245, 110, mid]], hole: { axis: 0, at: [X1, -210], across: DOOR.z, y: [0, DOOR.top] } }, { rooms: [1, 2], ...BED.door }], // each room's side of the doorway, and the hole itself
     },
   };
 })(globalThis.YS = globalThis.YS || {});

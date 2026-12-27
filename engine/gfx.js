@@ -26,13 +26,14 @@ vS2=uSV2*vec4(w.xyz+wn*uSI2.y*length(w.xyz-uLP.xyz),1.);vS3=uSV3*vec4(w.xyz+wn*u
   // uLK.x and toward the edge of its cone (uLK.y, uLK.z: the cosines, from straight down, where it ends and is full);
   // its shadow map stores distance from the lamp over its reach (uLP.w = 1 / that).
   // A second one like it (g.lamp2): uLP2, uLC2, uLK2, and its map uSM4
+  // uSun: 0 in a room the sun never gets to (g.roomLight)
   // uCell, uDoors (and 2, the second lamp's): the room a lamp is in (x from, to, z from, to) and the doorways out of it
   // (g.rooms): where the wall is, the hole from and to along it, its top (below 0: a wall across z). A point out of
   // the room is lit only if the way to the lamp goes through one of them, without looking in the shadow map
   // Occlusion (g.occluders): up to 24 balls (xyz, radius) that shut out the sky's soft light near them, so a spider
   // sits on what it stands on even out of the sun: how much of the sky a ball hides from a surface, falling off with
   // the square of distance and with the angle off the surface's normal. uAOK: how dark that gets (0..1)
-  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
+  const FS = `precision highp float;varying vec3 vN,vW,vO,vS0,vS1,vC;varying vec4 vS2,vS3;uniform vec3 uC,uCam,uFog,uL,uGreen,uLC,uLC2;uniform float uSun,uE,uChk,uShadow,uSpec,uFogK,uAlpha,uFin,uGlit,uT,uFill;
 uniform samplerCube uEnv;uniform highp sampler2D uSM0,uSM1,uSM2,uSM4;uniform vec4 uSI0,uSI1,uSI2,uSI3,uLP,uLK,uLP2,uLK2;uniform vec4 uAO[24];uniform float uAON,uAOK;uniform sampler2D uSM3;uniform vec4 uSA,uSB,uCell,uCell2,uDoors[${DOORS}],uDoors2[${DOORS}];
 bool walled(vec4 c,vec4 D[${DOORS}],vec3 p){if(vW.x>=c.x&&vW.x<=c.y&&vW.z>=c.z&&vW.z<=c.w)return false;
 for(int i=0;i<${DOORS};i++){vec4 d=D[i];bool z=d.w<0.;float w=z?vW.z:vW.x,q=(d.x-w)/((z?p.z:p.x)-w);if(q>0.&&q<1.){vec3 e=mix(vW,p,q);float a=z?e.x:e.z;if(a>d.y&&a<d.z&&e.y<abs(d.w))return false;}}return true;}
@@ -41,7 +42,7 @@ a*=1.-uAOK*clamp(max(dot(n,r/l),0.)*R*R/(l*l),0.,1.);}return a;}
 float pcf(highp sampler2D m,vec3 s,vec4 I){vec2 t=s.xy/I.x-.5,f=fract(t),b=(floor(t)+.5)*I.x;float z=s.z-I.z,a=0.;
 for(int i=0;i<4;i++){float wx=i==0?1.-f.x:i==3?f.x:1.;for(int j=0;j<4;j++){float wy=j==0?1.-f.y:j==3?f.y:1.;
 a+=wx*wy*step(z,dot(texture2D(m,b+vec2(float(i)-1.,float(j)-1.)*I.x),vec4(255./4294967296.,255./16777216.,255./65536.,255./256.)));}}return a/9.;}
-float sun(){float k=1.,w=0.;
+float sun(){if(uSun<.5)return 0.;float k=1.,w=0.;
 if(uSI0.w>.5){vec2 e=min(vS0.xy,1.-vS0.xy);w=clamp(min(e.x,e.y)*14.,0.,1.)*step(vS0.z,1.);if(w>0.)k=pcf(uSM0,vS0,uSI0);}
 if(w<1.&&uSI1.w>.5){vec2 e=min(vS1.xy,1.-vS1.xy);float c=1.;if(min(e.x,e.y)>0.&&vS1.z<1.)c=pcf(uSM1,vS1,uSI1);k=mix(c,k,w);}
 return k;}
@@ -159,7 +160,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // both programs read a vertex's position from attribute 0, so a mesh draws in either
     const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
     const prog = link(VS, FS); gl.useProgram(prog);
-    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    const U = {}; ['uM', 'uVP', 'uNM', 'uShadow', 'uL', 'uC', 'uCam', 'uFog', 'uE', 'uChk', 'uSpec', 'uGreen', 'uFogK', 'uAlpha', 'uFin', 'uGlit', 'uT', 'uEnv', 'uSV0', 'uSV1', 'uSV2', 'uSI0', 'uSI1', 'uSI2', 'uSM0', 'uSM1', 'uSM2', 'uLP', 'uLC', 'uLK', 'uFill', 'uSun', 'uAO', 'uAON', 'uAOK', 'uSM3', 'uSA', 'uSB', 'uSV3', 'uSI3', 'uSM4', 'uCell', 'uCell2', 'uDoors', 'uDoors2', 'uLP2', 'uLC2', 'uLK2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     const aP = 0, aN = 1, aC = 2; // (aC: a colour in the mesh, times uC: g.batch; white for every other mesh)
     gl.vertexAttrib3f(aC, 1, 1, 1);
     gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
@@ -208,7 +209,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     let seen = null; // for this camera: for each room, the ways it is seen: each a list of planes, from the eye through the doorways' sides
     const holeOf = (d, v) => { const o = 2 - d.axis, p = (a, y) => { const q = [0, y, 0]; q[d.axis] = v; q[o] = a; return q; }; return [p(d.across[0], d.y[0]), p(d.across[1], d.y[0]), p(d.across[1], d.y[1]), p(d.across[0], d.y[1])]; };
     const inCell = (c, p) => [0, 1, 2].every(k => p[k] >= c.min[k] && p[k] <= c.max[k]);
-    const looks = (eye, F) => { // (F: the camera's own sides)
+    const looks = (eye, F, from = -1) => { // (F: the camera's own sides; from: the room it looks from, when it isn't in it: a mirror's)
       const R = g.rooms; if (!R) return null;
       const out = R.cells.map(() => []); let any = false;
       const into = (r, planes, been) => {
@@ -225,7 +226,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
           into(to, [...planes, ...near.map((q, i) => { let n = cross(sub(q, eye), sub(near[(i + 1) % 4], eye)); if (dot(n, sub(c, eye)) < 0) n = mul(n, -1); return [...n, -dot(n, eye)]; })], [...been, to]);
         }
       };
-      R.cells.forEach((c, i) => { if (inCell(c, eye)) { any = true; into(i, [], [i]); } });
+      R.cells.forEach((c, i) => { if (from < 0 ? inCell(c, eye) : i === from) { any = true; into(i, [], [i]); } });
       return any ? out : null;
     };
     const hidden = (mesh, m) => {
@@ -241,6 +242,8 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       if (homeless) return false;
       g.drawn--; g.skipped++; return true; // (outside() had counted it in)
     };
+    // the room a draw item is in, by its middle (-1: none)
+    const roomOf = (mesh, m) => { const c = mesh.c; return g.rooms ? g.rooms.cells.findIndex(r => inCell(r, [0, 1, 2].map(k => m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k]))) : -1; };
     // which way a lamp's light can leave its room, for the shader: its cell's sides, and the doorways out of it (2 cm to
     // spare, for the soft edges of its shadow). More than DOORS of them, or a lamp in no cell: it isn't held back
     const NONE = [1e9, 1, 0, 1];
@@ -270,14 +273,14 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     };
     // ...and for the picture itself: glued by what they're made of (their options) and where they are (cell: as above), each
     // corner with its item's colour. In the order given, within a lump. Not for paint finishes or glitter (they go by the
-    // item's own frame), nor see-through things
+    // item's own frame). See-through things stay apart from the rest, and things in different rooms (g.rooms) from each other
     g.batch = (items, cell) => {
       const lumps = new Map(), out = [];
       for (const it of items) {
         const [mesh, m, c, o = {}] = it, at = p => [0, 1, 2].map(k => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k]);
-        if (o.alpha != null || (o.fin ?? c.fin) || (o.glit ?? c.glit)) { out.push(it); continue; }
-        const key = [o.e || 0, o.chk || 0, o.spec || 0, ...at(mesh.c).map((v, k) => k === 1 ? 0 : Math.floor(v / cell))].join(' '), N = nmat(m), v = mesh.v;
-        if (!lumps.has(key)) lumps.set(key, { d: [], o: { e: o.e, chk: o.chk, spec: o.spec } });
+        if ((o.fin ?? c.fin) || (o.glit ?? c.glit)) { out.push(it); continue; }
+        const key = [o.e || 0, o.chk || 0, o.spec || 0, o.alpha ?? 1, roomOf(mesh, m), ...at(mesh.c).map((v, k) => k === 1 ? 0 : Math.floor(v / cell))].join(' '), N = nmat(m), v = mesh.v;
+        if (!lumps.has(key)) lumps.set(key, { d: [], o: { e: o.e, chk: o.chk, spec: o.spec, alpha: o.alpha } });
         const d = lumps.get(key).d;
         for (let i = 0; i < v.length; i += 6) d.push(...at([v[i], v[i + 1], v[i + 2]]), ...norm([0, 1, 2].map(k => N[k] * v[i + 3] + N[3 + k] * v[i + 4] + N[6 + k] * v[i + 5])), c[0], c[1], c[2]);
       }
@@ -300,6 +303,7 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // fin/glit (paint finish, glitter) default to the colour's own: YS.look tags painted colours with them
     g.draw = (mesh, m, c, o = {}) => {
       if (view && (outside(view, mesh, m) || hidden(mesh, m))) return;
+      if (g.roomLight) lightFor(roomOf(mesh, m));
       const each = 4 * mesh.each, dyed = each === 36;
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
       gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, each, 0); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, each, 12);
@@ -315,6 +319,28 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     g.nearFirst = (items, eye) => items.map(it => { const { c, h } = it[0], m = it[1]; return [Math.hypot(...[0, 1, 2].map(k => Math.max(0, Math.abs(m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k] - eye[k]) - Math.abs(m[k]) * h[0] - Math.abs(m[4 + k]) * h[1] - Math.abs(m[8 + k]) * h[2]))), it]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     g.drawAll = items => { for (const it of items) g.draw(it[0], it[1], it[2], it[3]); };
     // start a frame with a camera (from YS.Camera)
+    // the lamps: the shader works out two for each pixel. g.lamp2 is the same all over; which one the first is may go by the
+    // room a thing is in: g.roomLight = [{lamp, sun}, ...], one for each of g.rooms (null: g.lamp and the sun everywhere).
+    // sun: false where none ever gets in (then its shadow maps needn't be looked at, nor take that room in)
+    g.roomLight = null;
+    const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
+    const mapOf = (m, i) => {
+      gl.uniform4fv(U['uSI' + i], m && m.VP ? [1 / m.size, m.nudge, m.bias, 1] : [1, 0, 0, 0]);
+      if (m && m.VP) { gl.uniformMatrix4fv(U['uSV' + i], false, m.VP); gl.activeTexture(i < 3 ? gl.TEXTURE1 + i : gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.activeTexture(gl.TEXTURE0); } // (4 is the nooks')
+    };
+    const lampIn = (l, x) => { // (x: '' the first, '2' the second)
+      mapOf(spot(l), x ? 3 : 2);
+      gl.uniform3fv(U['uLC' + x], l ? l.c : [0, 0, 0]); if (!l) return;
+      const w = waysOut(l); gl.uniform4fv(U['uCell' + x], w.cell); gl.uniform4fv(U['uDoors' + x], w.doors);
+      gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
+    };
+    let litAs = null; // the room light the shader has now
+    const lightFor = i => {
+      const r = g.roomLight[i]; if (!r || r === litAs) return; // (in no room: as the last one was)
+      if (!litAs || litAs.lamp !== r.lamp) lampIn(r.lamp, '');
+      if (!litAs || litAs.sun !== r.sun) gl.uniform1f(U.uSun, r.sun ? 1 : 0);
+      litAs = r;
+    };
     g.begin = cam => {
       gl.viewport(0, 0, g.W, g.H);
       gl.clearColor(g.fog[0], g.fog[1], g.fog[2], 1); gl.clearStencil(0);
@@ -323,23 +349,41 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
       view = sides(cam.VP); seen = looks(cam.eye, view);
       gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uFog, g.fog); gl.uniform3fv(U.uL, g.light);
       gl.uniform3fv(U.uGreen, g.green); gl.uniform1f(U.uFogK, g.fogK); gl.uniform1f(U.uShadow, 0); gl.uniform1f(U.uT, performance.now() / 1000 % 1000);
-      const spot = l => l && l.map && l.map.VP && l.map.spot ? l.map : null;
-      [g.sun.fine, g.sun.wide, spot(g.lamp), spot(g.lamp2)].forEach((m, i) => {
-        gl.uniform4fv(U['uSI' + i], m && m.VP ? [1 / m.size, m.nudge, m.bias, 1] : [1, 0, 0, 0]);
-        if (m && m.VP) { gl.uniformMatrix4fv(U['uSV' + i], false, m.VP); gl.activeTexture(i < 3 ? gl.TEXTURE1 + i : gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, m.tex); } // (4 is the nooks')
-      });
-      gl.activeTexture(gl.TEXTURE0);
+      mapOf(g.sun.fine, 0); mapOf(g.sun.wide, 1); lampIn(g.lamp, ''); lampIn(g.lamp2, '2'); gl.uniform1f(U.uSun, 1); litAs = null;
       gl.uniform1f(U.uFill, g.fill);
       const A = g.ssao, ao = A.k > 0 && A.ready === cam.VP; // worked out this frame, for this camera
       gl.uniform4fv(U.uSA, [0, 0, 0, ao ? A.k : 0]);
       if (ao) { gl.uniform4fv(U.uSB, [1 / g.W, 1 / g.H, 0, 0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, A.a.tex); gl.activeTexture(gl.TEXTURE0); }
       const oc = g.occluders.slice(0, 24); gl.uniform1f(U.uAON, oc.length); gl.uniform1f(U.uAOK, g.aoK);
       if (oc.length) gl.uniform4fv(U.uAO, oc.flat());
-      for (const [l, x] of [[g.lamp, ''], [g.lamp2, '2']]) {
-        gl.uniform3fv(U['uLC' + x], l ? l.c : [0, 0, 0]); if (!l) continue;
-        const w = waysOut(l); gl.uniform4fv(U['uCell' + x], w.cell); gl.uniform4fv(U['uDoors' + x], w.doors);
-        gl.uniform4fv(U['uLP' + x], [...l.p, spot(l) ? 1 / l.map.far : 0]); gl.uniform4fv(U['uLK' + x], [l.reach, Math.cos(l.cone[1]), Math.cos(l.cone[0]), 0]);
-      }
+    };
+    // ---- a real mirror: after everything solid is drawn, g.mirror({c, n, x, y}, cam, draw): a flat one, its middle at c, facing
+    // n, x and y from there to its sides. Where it shows, the room is drawn again as seen from behind it: draw(eye) should
+    // draw all that is solid in it. The lighting is the room's own, so shadows come out right; only the mirror's
+    // own pixels are shaded, and only what is in sight through it is sent. False: it isn't in view
+    g.mirror = ({ c, n, x, y }, cam, draw) => {
+      const e = cam.eye, M = g.M.pane || (g.M.pane = g.mesh([[[-1, -1, 0], [1, -1, 0], [1, 1, 0], [0, 0, 1]], [[-1, -1, 0], [1, 1, 0], [-1, 1, 0], [0, 0, 1]]])), at = YS.math.model(x, y, n, c), far = dot(sub(e, c), n);
+      if (far < 0.01 || outside(view, M, at) || hidden(M, at)) return false;
+      const kept = [view, seen], eye = sub(e, mul(n, 2 * far)), k = 2 * dot(n, c), R = [0, 1, 2].flatMap(j => [0, 1, 2].map(i => (i === j ? 1 : 0) - 2 * n[i] * n[j]).concat(0)).concat(mul(n, k), 1), VP = YS.math.mm(cam.VP, R);
+      // what is behind the mirror is left out: its plane is the near side of the view. a: so that nothing lands past the far one
+      const B = cam.basis, ty = Math.tan(cam.fov / 2), rays = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => add(add(mul(B.z, -1), mul(B.x, a * ty * cam.aspect)), mul(B.y, b * ty)));
+      const a = 2 / Math.max(1e-3, ...rays.map(r => -dot(r, n))), P = [...n, -dot(n, c)]; // (each ray goes 1 along the view)
+      for (let i = 0; i < 4; i++) VP[4 * i + 2] = a * P[i] - VP[4 * i + 3];
+      const pane = () => { gl.uniformMatrix4fv(U.uVP, false, cam.VP); view = null; g.draw(M, at, [1, 1, 1]); };
+      gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false);
+      gl.stencilFunc(gl.ALWAYS, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); pane();                         // where it shows
+      gl.stencilFunc(gl.EQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); pane(); // a clean slate there
+      gl.depthRange(0, 1); gl.depthFunc(gl.LESS); gl.colorMask(true, true, true, true);
+      const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => add(c, add(mul(x, i), mul(y, j))));
+      const through = q.map((p, i) => { let m = cross(sub(p, eye), sub(q[(i + 1) % 4], eye)); if (dot(m, sub(c, eye)) < 0) m = mul(m, -1); m = norm(m); return [...m, -dot(m, eye)]; });
+      view = [...sides(VP), ...through]; seen = looks(eye, view, g.rooms ? g.rooms.cells.findIndex(r => inCell(r, add(c, n))) : -1);
+      const nooks = g.ssao.k > 0 && g.ssao.ready === cam.VP; if (nooks) gl.uniform4fv(U.uSA, [0, 0, 0, 0]); // (the nooks were worked out for the picture itself)
+      gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uCam, eye);
+      draw(eye);
+      [view, seen] = [null, null]; gl.uniform3fv(U.uCam, e); if (nooks) gl.uniform4fv(U.uSA, [0, 0, 0, g.ssao.k]);
+      gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); pane(); gl.depthFunc(gl.LESS); gl.colorMask(true, true, true, true); // and its own depth back
+      gl.disable(gl.STENCIL_TEST); [view, seen] = kept;
+      return true;
     };
     // ---- shadow maps: the scene as the light sees it, so things shade each other and themselves on any surface ----
     // g.sun = {fine, wide}: two maps that g.begin hands the shader (either may be null). fine: a small sharp box round
@@ -355,11 +399,11 @@ vec4 r=vec4(fract(v*vec3(16777216.,65536.,256.)),v);r.yzw-=r.xyz/256.;gl_FragCol
     // they've been made, so they come back when it's false again
     g.noMaps = () => {
       if (YS.picture.shadows !== 'simple') return false;
-      const s = g.sun; for (const k of ['fine', 'wide', 'lamp', 'lamp2']) if (s[k]) s[k].free();
-      s.fine = s.wide = s.lamp = s.lamp2 = null; s.tried = false; g.ssao.ready = null;
+      const s = g.sun; for (const k of ['fine', 'wide', 'lamp', 'lamp2', 'lamp3']) if (s[k]) s[k].free();
+      s.fine = s.wide = s.lamp = s.lamp2 = s.lamp3 = null; s.tried = false; g.ssao.ready = null;
       return true;
     };
-    g.sun = { fine: null, wide: null, lamp: null, lamp2: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
+    g.sun = { fine: null, wide: null, lamp: null, lamp2: null, lamp3: null, tried: false }; g.fill = 0; g.lamp = g.lamp2 = null; g.occluders = []; g.aoK = 0.8;
     const dprog = link(DVS, DFS), DU = { uM: gl.getUniformLocation(dprog, 'uM'), uLVP: gl.getUniformLocation(dprog, 'uLVP'), uLP: gl.getUniformLocation(dprog, 'uLP') };
     const big = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
     // the light's own axes: x, y across its view, z back toward it

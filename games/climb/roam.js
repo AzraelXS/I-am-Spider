@@ -81,6 +81,12 @@
       if (sp.hanging()) return { ...still, y: -1 }; // down its line
       if (sp.state !== 'stick') return still;
       if (sp.line) d.cutLine(true);
+      const box = (match.place.exits || []).find(e => e.inside(p)); // in an enclosure, or the drawer: out of that first
+      if (box) {
+        const w = sub(box.out, p), left = 2000 + len(w);
+        if (left < trip.best - 1) { trip.best = left; trip.bestT = trip.t; }
+        return trip.t - trip.bestT > STUCK ? leap(norm(w)) : walk(w);
+      }
       const up = sp.n[1], floor = p[1] < FLOOR && up > 0.7, left = floor ? trip.map.steps(p) * CELL : 1000 + p[1]; // (nearer: down, then along the floor)
       if (left < trip.best - 4) { trip.best = left; trip.bestT = trip.t; }
       if (trip.t - trip.bestT > (trip.edge ? 3 * STUCK : STUCK)) return leap(toGoal); // (a long worktop takes a while to cross)

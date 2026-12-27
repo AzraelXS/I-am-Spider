@@ -3,6 +3,8 @@
 // it and plays the page's own spider; a robot's page or a trainer can run it with no page at all.
 //   const M = YS.ClimbMatch({ place, rnd, pace });   place: an id (places.js; the kitchen if not given); pace: how fast the flies go (1, or less for practice)
 //     M.add(driver)   M.step(dt)   M.place, M.sdf, M.flies, M.drivers, M.t   M.fan, M.cords, M.cooker: null in a place without
+//     start: which of the place's starts (its starts' id; its own `start` if not given). M.setStart(id): from now on
+//     M.home: {id, spot, on}: where that is, M.back: 'on the counter', M.startAt(n): the nth spider's spot there
 //     M.switches() -> { light, fan, hob }: which are on (undefined: this place has no such switch)
 // The first driver added is the page's own spider ("me" playing together, through M.crew: together.js).
 (function (YS) {
@@ -37,9 +39,11 @@
     const M = { place: KIT, sdf, fan, cords, cooker, flies, drivers: [], t: 0, crew: null, rnd, splashes: [], inCoffee };
     M.switches = () => ({ light: fan ? fan.light : undefined, fan: fan ? fan.spin : undefined, hob: cooker ? cooker.on : undefined });
     // each spider starts in its own spot along the counter
-    M.startAt = n => add(KIT.start, [(n % 2 ? 1 : -1) * 1.5 * L * Math.ceil(n / 2), 0, 0]);
+    M.setStart = id => { M.home = (KIT.starts || []).find(s => s.id === id) || { id: null, spot: KIT.spot, at: KIT.start }; M.back = `${M.home.on || 'on'} ${M.home.spot}`; };
+    M.setStart(opt.start);
+    M.startAt = n => M.home.slots ? M.home.slots[n % M.home.slots.length].slice() : add(M.home.at, [(n % 2 ? 1 : -1) * 1.5 * L * Math.ceil(n / 2), 0, 0]);
     // a new spider at the start: its Climber, ready for a driver
-    M.climber = (at = KIT.start) => { const c = YS.Climber(sdf); c.wind = fan && fan.wind; c.rnd = rnd; c.place(at); return c; };
+    M.climber = (at = M.startAt(0)) => { const c = YS.Climber(sdf); c.wind = fan && fan.wind; c.rnd = rnd; c.place(at); return c; };
     // back to the start: the spider at its spot (slot), its strands gone, and (alone) the flies all somewhere new
     M.reset = (d, slot = 0, alone = true) => { d.sp.place(M.startAt(slot)); d.sp.clearWebs(); if (alone) for (const fl of flies.list) flies.spawn(fl, d.sp.p); d.resetAim(); };
     // key: what the spider is called on this page (the page's own is 'me', its robots 'bot-1'...): the owner of its
@@ -84,7 +88,7 @@
         if ((d.burnT -= dt) > 0) return;
         d.burnT = 0;
         sp.cut(); sp.place(M.startAt(d.slot != null ? d.slot : d === M.drivers[0] && M.crew ? M.crew.slot() : Math.max(0, M.drivers.indexOf(d)))); d.resetAim();
-        d.say(`Back on ${KIT.spot}. Phew!`, 1000);
+        d.say(`Back ${M.back}. Phew!`, 1000);
         return;
       }
       if (!cooker || !cooker.scorches(sp)) return; // (the countdown above is the spikes' too, cooker or not)
@@ -121,7 +125,7 @@
         if ((d.dunkT -= dt) > 0) return;
         d.dunkT = 0;
         sp.cut(); sp.place(M.startAt(d.slot != null ? d.slot : d === M.drivers[0] && M.crew ? M.crew.slot() : Math.max(0, M.drivers.indexOf(d)))); d.resetAim();
-        d.say(`Back on ${KIT.spot}, all wet!`, 1100);
+        d.say(`Back ${M.back}, all wet!`, 1100);
         return;
       }
       if (d.burnT > 0 || !inCoffee(sp.p)) return;

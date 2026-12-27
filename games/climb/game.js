@@ -7,8 +7,11 @@ const qs = new URLSearchParams(location.search), KIT = YS.PLACES[qs.get('place')
 // the rules and everything in the place (match.js); this page's own spider is its first driver (driver.js).
 // Recording this hunt to teach the robots (recorder.js, opt-in): the match is seeded, so the recording replays exactly
 const recording = YS.ClimbRecorder.wanted(), seed = recording ? Math.floor(Math.random() * 2 ** 32) : 0;
-const match = YS.ClimbMatch({ place: KIT.id, ...(recording && { rnd: YS.seeded(seed) }) }), { sdf, fan, flies } = match, startAt = match.startAt;
-const sp = match.climber(KIT.start), me = match.add(YS.ClimbDriver(sp, match, { rnd: match.rnd }));
+// where to begin (the place's starts): ?start=, else the one picked last time, else the first
+const START = 'ys-climb-start', starts = KIT.starts || [], startOf = id => starts.find(s => s.id === id);
+const picked = startOf(qs.get('start')) || startOf(YS.store.get(START)), start = (picked || starts[0] || {}).id;
+const match = YS.ClimbMatch({ place: KIT.id, start, ...(recording && { rnd: YS.seeded(seed) }) }), { sdf, fan, flies } = match, startAt = match.startAt;
+const sp = match.climber(), me = match.add(YS.ClimbDriver(sp, match, { rnd: match.rnd }));
 // playing together, when served by the home server (together.js). Each spider starts in its own spot along the
 // counter (the server's number for the page picks it); one still waiting at the start when the others are found
 // moves over to it
@@ -45,7 +48,7 @@ function moveCamera(dt) {
   if (ride && dA) view.h = norm(flat(rot(view.h, [0, 1, 0], dA), view.up));
   const goal = add(D.sp.p, mul(D.aim.up, 0.7 * L));
   view.t = ride ? goal : lerp(view.t, goal, damp(16, dt));
-  const f = viewFwd(), want = add(view.t, mul(f, -view.dist)), room = Math.max(0.5 * L, sdf.march(view.t, want, 0.5 * L));
+  const f = viewFwd(), want = add(view.t, mul(f, -view.dist)), room = Math.max(0.5 * L, sdf.march(view.t, want, 0.5 * L, true));
   view.arm = room < view.arm ? room : view.arm + (room - view.arm) * damp(4, dt); // in at once, out gently
   cam.up = D.aim.up;
   cam.follow({ e: add(view.t, mul(f, -view.arm)), t: add(view.t, f) }, dt, Infinity);
@@ -64,7 +67,7 @@ let roomIn = YS.roomOf(KIT.air, sp.p);
 const roomTick = () => {
   const rooms = KIT.air.rooms; if (!rooms) return;
   const p = driven.sp.p, i = YS.roomOf(KIT.air, p), r = rooms[i];
-  if (i !== roomIn && p[0] > r.min[0] - 5 && p[0] < r.max[0] + 5) { roomIn = i; YS.ui.toast('The ' + r.name, 1100); }
+  if (i !== roomIn && [0, 2].every(a => p[a] > r.min[a] - 5 && p[a] < r.max[a] + 5)) { roomIn = i; YS.ui.toast('The ' + r.name, 1100); }
 };
 const hideHint = () => $('hint').classList.add('gone');
 // the hint also goes once the spider has walked a few centimetres, or after half a minute
@@ -79,6 +82,26 @@ const reset = () => {
   if (drivenBot) { const b = drivenBot; match.reset(b.d, match.drivers.indexOf(b.d) + 2, false); view.t = b.d.sp.p.slice(); return; } // driving: the robot goes back to the start
   if (rec) rec.event('R'); match.reset(me, crew.slot(), crew.alone()); view.t = sp.p.slice();
 };
+// picking where to begin (the button by the wardrobe's; open by itself the first time). A pick is saved, and taken at once
+const startBox = $('startbox'), startBtn = $('startbtn');
+if (starts.length) {
+  const show = () => { startBtn.textContent = 'Start: ' + startOf(match.home.id).name.replace(/^The /, ''); for (const b of startBox.querySelectorAll('[data-start]')) b.setAttribute('aria-pressed', String(b.dataset.start === match.home.id)); };
+  const open = on => { startBox.hidden = !on; startBtn.setAttribute('aria-expanded', String(on)); if (on) { if (document.exitPointerLock) document.exitPointerLock(); startBox.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
+  for (const s of starts) {
+    const b = document.createElement('button'), i = document.createElement('small'); b.type = 'button'; b.dataset.start = s.id; b.textContent = s.name; i.textContent = s.about; b.append(i);
+    b.onclick = () => {
+      YS.store.set(START, s.id); open(false); if (canvas.focus) canvas.focus();
+      if (s.id === match.home.id) return;
+      if (rec && rec.on) rec.stop('start'); // (a replay begins where the recording did)
+      if (drivenBot) handBack();
+      match.setStart(s.id); reset(); show(); roomIn = YS.roomOf(KIT.air, sp.p); YS.ui.toast(s.name, 1100);
+    };
+    startBox.append(b);
+  }
+  startBtn.hidden = false; startBtn.onclick = () => open(startBox.hidden);
+  for (const t of ['keydown', 'keyup']) startBox.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') { open(false); startBtn.focus({ preventScroll: true }); } });
+  show(); setTimeout(() => { if (!picked) open(true); });
+}
 const pilot = me.pilot = YS.HumanPilot(me, {
   canvas, reset, toggleSound: () => toggleSound(), robot: () => robot(), home: () => home(), wheel: () => wheel(), treat: () => treat(), eyes: () => eyes(), brain: () => brainOpen(),
   switches: match.switches,
@@ -141,7 +164,7 @@ function labelRobots() {
     if (!q || q[0] < -60 || q[0] > W + 60 || q[1] < -30 || q[1] > H + 30) { b.tag.hidden = true; continue; }
     b.tag.hidden = false;
     b.tag.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -100%)`;
-    b.tag.classList.toggle('behind', sdf.march(cam.eye, at, 0) < len(sub(at, cam.eye)) - 0.3 * L);
+    b.tag.classList.toggle('behind', sdf.march(cam.eye, at, 0, true) < len(sub(at, cam.eye)) - 0.3 * L);
     const n = b.d.caught ? ` \u00b7 ${b.d.caught}` : ''; if (b.count._v !== n) { b.count._v = n; b.count.textContent = n; }
   }
 }
@@ -334,14 +357,14 @@ else startBots();
 
 // the recording badge: on while this hunt is being recorded for the robot gym, and why it stopped
 let recWas = false;
-const recWhy = { brain: 'Recording stopped: a robot with a brain came (it keeps its own lessons instead)', wheel: 'Recording stopped: you took a robot\u2019s wheel', crew: 'Recording stopped: someone came to play' };
+const recWhy = { brain: 'Recording stopped: a robot with a brain came (it keeps its own lessons instead)', wheel: 'Recording stopped: you took a robot\u2019s wheel', crew: 'Recording stopped: someone came to play', start: 'Recording stopped: you started somewhere else' };
 // a long fall with no safety line: say once in a while that Reset (R) puts the spider back up on the counter
 let fallY = null, fallTipT = -999;
 function fallTip() {
   const s = me.sp;
   if (s.state === 'air' && !s.line) { if (fallY == null) fallY = s.p[1]; }
   else if (s.state !== 'air') {
-    if (fallY != null && fallY - s.p[1] > 40 && !drivenBot && performance.now() / 1000 - fallTipT > 120) { fallTipT = performance.now() / 1000; YS.ui.toast(`Long way down! Reset${pilot.say('reset')} takes you back up to ${KIT.spot}`, 2600); }
+    if (fallY != null && fallY - s.p[1] > 40 && !drivenBot && performance.now() / 1000 - fallTipT > 120) { fallTipT = performance.now() / 1000; YS.ui.toast(`Long way down! Reset${pilot.say('reset')} takes you back to ${match.home.spot}`, 2600); }
     fallY = null;
   }
 }
@@ -376,7 +399,7 @@ function pointer() {
   const el = $('ptr'), W = canvas.clientWidth, H = canvas.clientHeight, live = flies.alive(), sp = driven.sp;
   let best = null, bd = Infinity;
   for (const fl of live) { const d = len(sub(fl.p, sp.p)); if (d < bd) { bd = d; best = fl; } }
-  const seen = best && live.some(fl => { const q = cam.project(fl.p, W, H); return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && sdf.march(cam.eye, fl.p, 0) > len(sub(fl.p, cam.eye)) - 0.3 * L; });
+  const seen = best && live.some(fl => { const q = cam.project(fl.p, W, H); return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && sdf.march(cam.eye, fl.p, 0, true) > len(sub(fl.p, cam.eye)) - 0.3 * L; });
   if (!best || seen) { el.hidden = true; return; }
   const b = cam.basis, d = sub(best.p, cam.eye), x = dot(d, b.x), y = dot(d, b.y), ang = Math.atan2(-y, x);
   const k = Math.min((W / 2 - 40) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - 60) / Math.abs(Math.sin(ang) || 1e-6));
@@ -518,6 +541,7 @@ YS.loop(dt => {
   });
   for (const k of treats) g.draw(g.M.ico0, ball(k.p, 0.22 * L), [0.35, 1, 0.85], { e: 1 }); // glow jelly
   g.drawAll(flyItems);
+  S.mirror(cam, () => { g.drawAll(movers); S.strands(); lineOf(sp); for (const o of crewSp) lineOf(o.c, o.look.web); });
   g.blended(() => { S.hobGlow(match.cooker); S.steam(match.t); });
   const D = driven, Dsp = D.sp;
   if (D.charge >= 0) {
@@ -534,6 +558,7 @@ YS.loop(dt => {
     g.drawAll(parts);
     drawSpider(crewParts[crewSp.indexOf(drivenO)], ghost);
   } else drawSpider(parts, ghost);
+  S.clear();
   S.glass(fan);
   pointer();
   crew.label(cam, canvas.clientWidth, canvas.clientHeight); labelRobots();

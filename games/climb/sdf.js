@@ -125,7 +125,7 @@
   // middle, plus half the cell's diagonal: a distance changes no faster than the point moves). A solid whose box is
   // further than U from the whole cell can never be the nearest (or tie) there, so the cell's list leaves it out and
   // keeps the rest in their order. Cells are worked out when first asked for, and kept for every match on the page
-  const CELL = 4, grids = new WeakMap();
+  const CELL = 4, grids = new WeakMap(), clears = new WeakMap();
   function boxOf(s) {
     if (s.type === 'box') return [s.min, s.max];
     if (s.type === 'sph') return [sub(s.c, [s.r, s.r, s.r]), add(s.c, [s.r, s.r, s.r])];
@@ -157,7 +157,11 @@
         if (!c) {
           const a = [lo[0] + i * CELL, lo[1] + j * CELL, lo[2] + k * CELL], b = add(a, [CELL, CELL, CELL]), mid = add(a, [CELL / 2, CELL / 2, CELL / 2]);
           let U = Infinity;
-          for (const s of solids) U = Math.min(U, eval1(s, mid).d);
+          for (let i = 0; i < solids.length; i++) { // (one whose box is further off than the nearest so far can't be nearer: most needn't be worked out)
+            const [l, h] = boxes[i], x = Math.max(l[0] - mid[0], mid[0] - h[0], 0), y = Math.max(l[1] - mid[1], mid[1] - h[1], 0), z = Math.max(l[2] - mid[2], mid[2] - h[2], 0);
+            if (U < 0 ? x + y + z > 0 : x * x + y * y + z * z > U * U * 1.0001) continue;
+            U = Math.min(U, eval1(solids[i], mid).d);
+          }
           U += half + 0.01;
           const gap = bx => { let o = 0; for (let x = 0; x < 3; x++) { const g = Math.max(bx[0][x] - b[x], a[x] - bx[1][x], 0); o += g * g; } return Math.sqrt(o); };
           c = solids.filter((s, x) => { const g = gap(boxes[x]); return g === 0 || g <= U; });
@@ -223,11 +227,20 @@
       for (let i = 0; i < 5; i++) { e = S.exact(p); if (Math.abs(e.d - lift) < 1e-3) break; p = sub(p, mul(e.n, e.d - lift)); }
       return { p, n: e.n };
     };
+    // the same, but looking through what is clear (o.clear: acrylic, tank.js): for the camera
+    if (!clears.has(kitchen)) clears.set(kitchen, kitchen.some(s => s.o && s.o.clear) ? kitchen.filter(s => !(s.o && s.o.clear)) : null); // (one list, so its grid is kept too)
+    const solid2 = clears.get(kitchen), G2 = solid2 && gridFor(solid2);
+    S.seen = !solid2 ? S.solid : p => {
+      let best = nearest(G2.cell(p) || solid2, p, null);
+      for (let i = fixed; i < solids.length; i++) { const e = eval1(solids[i], p); if (e.d < best.d) best = e; }
+      return best;
+    };
     // how far one can go from a toward b before coming within `pad` of something (b's distance if clear)
-    S.march = (a, b, pad) => {
+    // clear: through what is clear too
+    S.march = (a, b, pad, clear) => {
       const L = len(sub(b, a)), dir = norm(sub(b, a));
       let t = 0;
-      for (let i = 0; i < 200 && t < L; i++) { const d = S.solid(add(a, mul(dir, t))).d; if (d < pad) return t; t += Math.max(0.14, d - pad); }
+      for (let i = 0; i < 200 && t < L; i++) { const d = (clear ? S.seen : S.solid)(add(a, mul(dir, t))).d; if (d < pad) return t; t += Math.max(0.14, d - pad); }
       return L;
     };
     // the deepest point where a straight line a-b cuts into something solid, or null when it is clear

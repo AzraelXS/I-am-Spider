@@ -175,13 +175,18 @@ exactly the game a person does:
   listed after places.js everywhere kitchen.js is in build.json; its id in `LIVE_GAMES` in server.py (restart it);
   and a link to `climb.html?place=<id>`. The page's hint still talks about the kitchen's things, wherever it is.
 - **house.js** `YS.PLACES.house`, what `climb.html` opens: the kitchen's own solids with a doorway cut through its left
-  wall (`left` in kitchen.js names the wall and skirting board), and the living room beyond, all one world. A place of several rooms
+  wall (`left` in kitchen.js names the wall and skirting board), the living room beyond, and through that one's back wall the bedroom (bedroom.js, `YS.bedroom`), all one world. A place of several rooms
   gives `air.rooms` and `air.doors` (places.js): flies keep to the room they are in and now and then go through a door,
   sooner toward the spiders; the page says a room's name as you enter it. **To add a room**: cut its doorway in house.js,
-  add its solids, window, lures, room and door. `YS.PLACES.kitchen`, closed, stays as it is: the gym, the bench and
+  add its solids, window, lures, room and door (bedroom.js is one room in a file of its own). Whatever robots could be stuck in (an enclosure,
+  an open drawer) goes in `exits`. `starts` is what the page's Start button offers (`?start=<id>`; the pick is saved as `ys-climb-start`;
+  `match.setStart(id)`); recordings note it. `YS.PLACES.kitchen`, closed, stays as it is: the gym, the bench and
   recordings without a `place` happen there (`climb.html?place=kitchen`). The replay compare runs there too, unless
   compare.html is given another `?place=`.
-- **match.js** `YS.ClimbMatch({place, rnd, pace})`: the place's solids, fan, flies and rules (catching, riding and being flung off the
+- **tank.js** `YS.tank`, `YS.toadstoolHut`, `YS.clearCup`, `YS.logBridge` and so on: acrylic spider enclosures and what goes in them. Panes are solids
+  with `o.clear`: spiders walk on them, but they aren't drawn as solid, cast nothing, and the camera looks through them (`sdf.seen`,
+  `sdf.march(..., true)`); what shows is clear decor, drawn last (`S.clear()`). `air.bowls` are feeding cups, where new flies are often put.
+- **match.js** `YS.ClimbMatch({place, start, rnd, pace})`: the place's solids, fan, flies and rules (catching, riding and being flung off the
   fan, the fan cutting lines, the wall switch, the cooker's hob crisping flies and sending spiders back to the start
   (`M.cooker`, cooker.js; a driver's `burnT` counts down the hop off a ring, and it feels `'burn'`; the cactus does the same, `'prick'`), spiders riding
   spiders). No DOM, no drawing: `M.add(driver)`,
@@ -246,7 +251,7 @@ exactly the game a person does:
   `place.windows`, so it lands as a patch with the glazing bars' cross in it; a wide map covers the room, a fine one
   30 cm across follows `focus`; `g.fill` lets some of it into the shade (sky light). The lamp (`place.bulb`) is a
   shadowed spotlight while `fan.light` is on; `place.lantern` is a second one, always lit (the living room's; no switch,
-  and robots don't sense it as a light). `S.occlude(climbers)` (each frame, every spider in the room) makes
+  and robots don't sense it as a light); `place.ledLamp` a third, for its own room only (the bedroom's, always lit; `dim: true` on a room: no sun). `S.occlude(climbers)` (each frame, every spider in the room) makes
   their bodies shut out the sky's soft light near them, so a spider out of the sun still sits on its surface.
   `S.view(cam, movers)` (after `cam.update`) gives everything else its nooks: screen-space occlusion. Casters: the still kitchen plus `movers` (spiders, flies,
   `S.fanItems(fan)`, `S.cookerItems(cooker, t)`).
@@ -509,7 +514,7 @@ in `g.sun = {fine, wide}` and `g.begin` hands them to the shader: inside `fine` 
 blend between. `g.fill` (0..1): how much of the main light still reaches what those maps shade. A lamp:
 `g.lamp = {p, c, reach, cone: [full, edge], map}`, a spotlight pointing straight down (cone angles in radians from
 straight down, `c` its colour, fading with distance past `reach`), shadowed by `map.renderSpot(items, {p, half, far})`
-(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. **Kept maps**: give `m.render(movers, box, still)` / `m.renderSpot(movers, lamp, still)` the still things on their own (the same list every frame) and the map is drawn whole only when its light moves, then just the patches where something moved; `m.shades(p, r)` says whether the still things shade a ball at `p` altogether. **Rooms**: `g.rooms = {cells, doors}` (from a place's `air`, by `YS.roomsOf`: each room's `cell`, each door's `hole`; places.js says how): any number of rooms on one floor, joined by doorways through walls across x or z. What isn't in sight through the doorways on the way isn't drawn, and a lamp's light leaves its room only by them (up to 4 doorways out of a lamp's room; with more it isn't held back). A new way between two rooms must be a door in the list, or what is past it goes missing. Draw a still scene with `g.drawAll(g.nearFirst(g.batch(items, cell), cam.eye))`: glued by finish and place, nearest first (`S.room(cam)`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
+(a perspective map storing distance from `p`). `g.lamp2` is a second one, the same. The shader does two lamps a pixel; `g.roomLight = [{lamp, sun}, ...]`, one for each of `g.rooms`, picks the first by the room a thing is in, and whether the sun gets there. **A mirror**: `g.mirror({c, n, x, y}, cam, draw)` after all that is solid: a true reflection, drawn into the mirror's own pixels only (stencil), of what is in sight through it; `S.mirror` does the place's (`place.mirror`; none with simple shadows). One flat mirror at a time, and it isn't in its own reflection. **Kept maps**: give `m.render(movers, box, still)` / `m.renderSpot(movers, lamp, still)` the still things on their own (the same list every frame) and the map is drawn whole only when its light moves, then just the patches where something moved; `m.shades(p, r)` says whether the still things shade a ball at `p` altogether. **Rooms**: `g.rooms = {cells, doors}` (from a place's `air`, by `YS.roomsOf`: each room's `cell`, each door's `hole`; places.js says how): any number of rooms on one floor, joined by doorways through walls across x or z. What isn't in sight through the doorways on the way isn't drawn, and a lamp's light leaves its room only by them (up to 4 doorways out of a lamp's room; with more it isn't held back). A new way between two rooms must be a door in the list, or what is past it goes missing. Draw a still scene with `g.drawAll(g.nearFirst(g.batch(items, cell), cam.eye))`: glued by finish and place, nearest first (`S.room(cam)`). Occlusion: `g.occluders = [[x, y, z, r], ...]` (up to 24 balls)
 darken the ambient and sky light (not the sun's or lamp's, which have their maps) near them, `g.aoK` how much.
 Screen-space occlusion (every nook, anything on screen): set `g.ssao.k` (how dark, 0 off), then each frame
 `g.viewDepth(items, cam)` after `cam.update` and before `g.begin`: it draws the view's distances at half size (a third on dense screens, such as an iPad's), works
