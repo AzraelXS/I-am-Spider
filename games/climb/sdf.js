@@ -146,7 +146,24 @@
     const boxes = solids.map(boxOf), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const b of boxes) if (b) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], b[0][a]); hi[a] = Math.max(hi[a], b[1][a]); }
     const ok = boxes.every(Boolean) && solids.length > 8, n = [0, 1, 2].map(a => Math.max(1, Math.ceil((hi[a] - lo[a]) / CELL))), cells = new Map();
-    const half = Math.sqrt(3) * CELL / 2;
+    // worked out from big blocks down (64 cm, 16 cm, then the cells): what a block's list leaves out can't be the nearest anywhere
+    // in it, so the smaller ones in it need only look through what it kept. A new cell looks at a few dozen solids, not the house
+    const all = solids.map((_, i) => i), blocks = [64, 16].map(size => ({ size, kept: new Map() }));
+    const near = (list, size, a) => { // the solids of a list (by number) that could be the nearest somewhere in the cube at a
+      const m0 = a[0] + size / 2, m1 = a[1] + size / 2, m2 = a[2] + size / 2, mid = [m0, m1, m2], out = [];
+      let U = Infinity;
+      for (const i of list) { // (one whose box is further off than the nearest so far can't be nearer: most needn't be worked out)
+        const l = boxes[i][0], h = boxes[i][1], x = Math.max(l[0] - m0, m0 - h[0], 0), y = Math.max(l[1] - m1, m1 - h[1], 0), z = Math.max(l[2] - m2, m2 - h[2], 0);
+        if (U < 0 ? x + y + z > 0 : x * x + y * y + z * z > U * U * 1.0001) continue;
+        U = Math.min(U, eval1(solids[i], mid).d);
+      }
+      U += Math.sqrt(3) * size / 2 + 0.01;
+      for (const i of list) {
+        const l = boxes[i][0], h = boxes[i][1], x = Math.max(l[0] - a[0] - size, a[0] - h[0], 0), y = Math.max(l[1] - a[1] - size, a[1] - h[1], 0), z = Math.max(l[2] - a[2] - size, a[2] - h[2], 0), g = Math.sqrt(x * x + y * y + z * z);
+        if (g === 0 || g <= U) out.push(i);
+      }
+      return out;
+    };
     const G = {
       cell(p) {
         if (!ok) return null;
@@ -155,16 +172,13 @@
         const key = (i * n[1] + j) * n[2] + k;
         let c = cells.get(key);
         if (!c) {
-          const a = [lo[0] + i * CELL, lo[1] + j * CELL, lo[2] + k * CELL], b = add(a, [CELL, CELL, CELL]), mid = add(a, [CELL / 2, CELL / 2, CELL / 2]);
-          let U = Infinity;
-          for (let i = 0; i < solids.length; i++) { // (one whose box is further off than the nearest so far can't be nearer: most needn't be worked out)
-            const [l, h] = boxes[i], x = Math.max(l[0] - mid[0], mid[0] - h[0], 0), y = Math.max(l[1] - mid[1], mid[1] - h[1], 0), z = Math.max(l[2] - mid[2], mid[2] - h[2], 0);
-            if (U < 0 ? x + y + z > 0 : x * x + y * y + z * z > U * U * 1.0001) continue;
-            U = Math.min(U, eval1(solids[i], mid).d);
+          let list = all;
+          for (const { size, kept } of blocks) {
+            const f = size / CELL, x = Math.floor(i / f), y = Math.floor(j / f), z = Math.floor(k / f), at = (x * n[1] + y) * n[2] + z;
+            let l = kept.get(at); if (!l) kept.set(at, l = near(list, size, [lo[0] + x * size, lo[1] + y * size, lo[2] + z * size]));
+            list = l;
           }
-          U += half + 0.01;
-          const gap = bx => { let o = 0; for (let x = 0; x < 3; x++) { const g = Math.max(bx[0][x] - b[x], a[x] - bx[1][x], 0); o += g * g; } return Math.sqrt(o); };
-          c = solids.filter((s, x) => { const g = gap(boxes[x]); return g === 0 || g <= U; });
+          c = near(list, CELL, [lo[0] + i * CELL, lo[1] + j * CELL, lo[2] + k * CELL]).map(i => solids[i]);
           cells.set(key, c);
         }
         return c;

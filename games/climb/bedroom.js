@@ -32,7 +32,7 @@
     ];
     // the bed, its head to the wall: a quilt with a turned-down edge, pillows, a folded blanket, and room to creep under
     const bed = [
-      box(X0 + 1.5, 0, -474, X0 + 6, 108, -316, C.oak, WOOD), box(X0 + 6, 22, -470, -398, 30, -320, C.oak2, WOOD), ...[[-404, -470], [-404, -326]].map(([x, z]) => box(x, 0, z, x + 6, 36, z + 6, C.oak, WOOD)),
+      box(X0 + 1.5, 0, -474, X0 + 6, 108, -316, C.oak, WOOD), box(X0 + 6, 22, -470, -398, 30, -320, C.oak2, WOOD), ...[[-404, -470], [-404, -326]].map(([x, z]) => box(x, 0, z, x + 6, 22, z + 6, C.oak, WOOD)),
       box(X0 + 7, 30, -468, -400, 50, -322, C.sheet, SOFT), box(X0 + 62, 30, -472, -397, 54, -318, C.quilt, SOFT), box(X0 + 50, 49, -471, X0 + 66, 55.5, -319, C.quilt2, SOFT),
       ...[-432, -358].flatMap(z => [rbox(X0 + 26, 56, z, 15, 6.5, 30, 0.04, C.pillow, SOFT)]), rbox(X0 + 38, 62, -396, 5, 11, 14, 0.25, C.lilac, SOFT),
       box(-440, 54, -471.5, -408, 57.5, -318.5, C.rug2, SOFT),

@@ -206,7 +206,8 @@
       if ((d.caught || 0) > ate) { d.energy = Math.min(1, d.energy + ((d.caught || 0) - ate >= 3 ? E.GOLD_MEAL : E.MEAL)); ate = d.caught || 0; } // (a golden fly counts 3)
       if (pouncing) { if (d.charge < 0 && !K.swinging) pouncing = false; else K.poll(dt); } // (a swing: till it lands)
       if (look[0]) { const k = Math.min(1, dt * HZ); d.look(look[0] * k, 0); } // (up and down: said outright, below)
-      if (t < next) return;
+      if (t < next || match.thought === match.t) return; // (one brain a frame: another's turn, and this one goes in the next. Once in step they'd stay so)
+      match.thought = match.t;
       next = t + 1 / HZ;
       const s = YS.SpiderSenses(match, d, {}), a = P.action = me.act(s.vec, P.keep); P.n++;
       // pouncing: the instinct has the aim and the leap until it lets go (the brain still thinks, so its memory goes on)

@@ -213,7 +213,7 @@
       for (const d of ds) { d.Fprev = d.F || d.sp.drawFrame(); d.F = d.sp.drawFrame(); }
       // the others playing, and this page's own spider riding on them (together.js)
       if (crew && me) crew.tick(dt, { sneak: me.sneaking, squint: me.charge >= 0 || me.sneaking, eatT: me.eatT, caught: me.caught });
-      const solo = ds.length < 2, remote = solo ? null : sdf.bodies.slice(), everyone = solo ? null : crew ? crew.shapesAll() : [];
+      const solo = ds.length < 2, remote = solo ? null : crew ? sdf.bodies.slice() : [], /* (no crew: what is in there is this page's own, from the last frame) */ everyone = solo ? null : crew ? crew.shapesAll() : [];
       for (const d of ds) {
         const sp = d.sp;
         if (!solo) {

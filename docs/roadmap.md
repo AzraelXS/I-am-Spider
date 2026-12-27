@@ -28,6 +28,8 @@ Still to do, when there is a second place to do it for:
   Shadows of still things are painted once and kept; what moves in the light costs most, and each lamp's shadow map takes memory.
 - Lights: each pixel gets two lamps, the first picked by its room (the kitchen's, or the bedroom's LED), the second the living room's
   lantern. The LED lights nothing outside the bedroom. Neither has a switch, and the robots' light sense doesn't know them.
+- Speed: a slow moment is usually the climbing map (`sdf.js`) or the shadows of what moves. In Firefox on a fast PC two robots cost
+  about 2.5 ms a frame, most of it their shadows (each spider is some 100 pieces, drawn again for every lamp).
 - Robots in the house follow their person through the doorway by an instinct (`games/climb/roam.js`), from all 27 spots
   tried, scripted and Noodle alike, in 20 to 100 s. They don't change rooms by themselves.
 
