@@ -229,10 +229,10 @@ function moveTreats(dt) {
 // ---- the eye view (V, the Eyes button): what a spider's eight eyes tell it (eyes.js), the senses a robot's brain
 // gets. Off, then the spider being driven, then each robot in turn, then off. Drawn only while open ----
 const eyeView = YS.EyeView($('eyecv'));
-let eyesOf = null, eyeT = 0;
+let eyesOf = null, eyeT = 0, eyeSaw = null, gazeFar = 0;
 function eyes() {
   const list = [driven, ...robots.map(b => b.d).filter(d => d !== driven)], i = eyesOf ? list.indexOf(eyesOf) : -1;
-  eyesOf = list[i + 1] || null; eyeT = 0;
+  eyesOf = list[i + 1] || null; eyeT = 0; eyeSaw = null; gazeFar = 0;
   $('eyepanel').hidden = !eyesOf; $('eyes').setAttribute('aria-pressed', String(!!eyesOf));
 }
 function lookThrough(dt) {
@@ -242,7 +242,24 @@ function lookThrough(dt) {
   eyeT = 0.1;
   const b = robots.find(x => x.d === eyesOf);
   YS.ui.text('eyewho', `\u{1F441} ${b ? b.name + '\u2019s' : 'Your spider\u2019s'} eyes${b && b.d.pilot && b.d.pilot.mode === 'learned' ? ' (what its brain sees)' : ''}`);
-  eyeView.draw(YS.SpiderSenses(match, eyesOf, {}));
+  eyeView.draw(eyeSaw = YS.SpiderSenses(match, eyesOf, {}));
+}
+// the ring in the main view: where those eyes are looking. (The camera sits behind and above, tipped down to show the
+// ground ahead, so what they are centred on is up the screen, not in its middle.) As far off as the thing they look
+// at, or the first surface that way; hidden where the camera can't see the spot
+function gazeRing(dt) {
+  const el = $('gaze'), W = canvas.clientWidth, H = canvas.clientHeight;
+  let q = null;
+  if (eyesOf) {
+    const { eye, G } = YS.SpiderSenses.gaze(eyesOf), R = YS.SENSES.FRONT_RANGE;
+    let far = sdf.march(eye, add(eye, mul(G.z, R)), 0, true), off = 4 * Math.PI / 180;
+    if (eyeSaw) for (const f of eyeSaw.front) { const o = Math.hypot(f.yaw, f.pitch); if (o < off) { off = o; far = Math.min(far, f.dist); } }
+    gazeFar = gazeFar ? 1 / (1 / gazeFar + (1 / Math.max(far, 1) - 1 / gazeFar) * damp(14, dt)) : Math.max(far, 1); // (eased, so it doesn't jump at every edge)
+    const at = add(eye, mul(G.z, gazeFar)), d = len(sub(at, cam.eye));
+    if (sdf.march(cam.eye, at, 0, true) > d - 3) q = cam.project(at, W, H);
+  }
+  el.hidden = !q;
+  if (q) el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
 }
 
 // ---- the brain view (N, the Brain button; shown while a robot with a learned brain is along): its brain as it
@@ -565,7 +582,7 @@ YS.loop(dt => {
   sfx.buzz(flies, cam); if (fan) sfx.whirr(fan, cam);
   if (match.cooker) for (const f of match.cooker.puffs) if (!f.heard) { f.heard = true; sfx.sizzle(clamp(1 - len(sub(f.p, cam.eye)) / 250, 0.15, 1)); } // a fly crisped
   if (KIT.kettle && match.cooker) for (const b of match.cooker.blasts) if (!b.heard) { b.heard = true; sfx.whoosh(clamp(1.1 - len(sub(KIT.kettle.nozzle, cam.eye)) / 300, 0.2, 1)); } // a spider fired out of the kettle
-  lookThrough(dt);
+  lookThrough(dt); gazeRing(dt);
   brainTick(dt);
   hud();
 });

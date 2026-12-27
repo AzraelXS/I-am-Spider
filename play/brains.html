@@ -6183,14 +6183,19 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     return out;
   }
 
+  // where a spider's big front eyes are and which way they look: {F: its body's frame, eye, tilt, G: the eyes' frame (z: ahead)}
+  // The big front eyes look along the body tipped up or down as far as it looks (driver.js tilt): sitting back to see
+  // a fly on a shelf above, leaning forward to see one below the edge. Everything else is the body's own
+  const gaze = d => {
+    const sp = d.sp, F = sp.senseFrame(), eye = outF(sp.eyeFrame ? sp.eyeFrame() : F, mul([0, 0.3, YS.spiderShape.FACE_Z], T.SIZE)); // (the face, as the body leans)
+    const tilt = d.tilt ? d.tilt() : 0, c = Math.cos(tilt), sn = Math.sin(tilt);
+    return { F, eye, tilt, G: { x: F.x, y: sub(mul(F.y, c), mul(F.z, sn)), z: add(mul(F.z, c), mul(F.y, sn)) } };
+  };
+
   // opt: {noise: radians of wobble in every bearing, rnd}
   YS.SpiderSenses = function (match, d, opt = {}) {
     const sp = d.sp, sdf = match.sdf, rnd = opt.rnd || Math.random, noise = opt.noise || 0;
-    const F = sp.senseFrame(), SH = YS.spiderShape, eye = outF(sp.eyeFrame ? sp.eyeFrame() : F, mul([0, 0.3, SH.FACE_Z], T.SIZE)); // (the face, as the body leans)
-    // the big front eyes look along the body tipped up or down as far as it looks (driver.js tilt): sitting back to see
-    // a fly on a shelf above, leaning forward to see one below the edge. Everything else is the body's own
-    const tilt = d.tilt ? d.tilt() : 0, c = Math.cos(tilt), sn = Math.sin(tilt);
-    const G = { x: F.x, y: sub(mul(F.y, c), mul(F.z, sn)), z: add(mul(F.z, c), mul(F.y, sn)) };
+    const { F, eye, tilt, G } = gaze(d);
     const v = new Float32Array(S.size);
     const localIn = (E, q) => { const r = sub(q, eye); return [dot(r, E.x), dot(r, E.y), dot(r, E.z)]; };
     const bearingIn = (E, q, n = noise) => { const l = localIn(E, q); return { yaw: Math.atan2(-l[0], l[2]) + (n && gauss(rnd) * n), pitch: Math.atan2(l[1], Math.hypot(l[0], l[2])) + (n && gauss(rnd) * n), dist: len(l) }; };
@@ -6335,6 +6340,7 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
     return out;
   };
   YS.SpiderSenses.things = things;
+  YS.SpiderSenses.gaze = gaze;
   // s.vec (or a recording's senses: -1..1) back into the plain parts the eye view draws: what a brain was given at
   // some moment, as a picture (the brain view shows a neuron's best moments with it)
   YS.SpiderSenses.decode = v => {

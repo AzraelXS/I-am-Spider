@@ -66,6 +66,7 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   #hint{font-size:12px;top:max(64px,calc(env(safe-area-inset-top) + 54px));max-width:min(460px,calc(100% - 420px))}
   .stick.walk{translate:max(84px,calc(env(safe-area-inset-left) + 74px)) calc(100dvh - var(--sb) - var(--ly))}
 }
+#gaze{position:fixed;left:-13px;top:-13px;width:26px;height:26px;box-sizing:border-box;border:2px solid rgba(255,255,255,.6);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35)}
 #ptr{position:fixed;left:0;top:0;width:40px;height:40px;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(255,60,40,.9) 0 5px,transparent 6px);filter:drop-shadow(0 0 4px rgba(0,0,0,.8))}
 #ptr::after{content:'';position:absolute;right:0;top:12px;border:8px solid transparent;border-left:14px solid #ff4a32}
 #crew{font-size:13px;color:var(--dim);text-shadow:0 1px 6px rgba(0,0,0,.8)}#crew:empty{display:none}
@@ -110,6 +111,7 @@ body:has(#startbox:not([hidden])) #hint{visibility:hidden}
 <div id="startbox" class="modal" role="dialog" aria-label="Where to start" hidden><h3>Where do you wake up?</h3></div>
 <div id="freed" hidden>Mouse is steering the camera. Press Esc to free it for the buttons.</div>
 <div id="tags" aria-hidden="true"></div>
+<div id="gaze" hidden aria-hidden="true"></div>
 <div id="ptr" hidden aria-hidden="true"></div>
 <div id="toast"></div>
 <section id="brainpanel" hidden aria-labelledby="brainwho">

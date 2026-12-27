@@ -227,7 +227,8 @@ exactly the game a person does:
   eyes tell it, drawn from `YS.SpiderSenses` ten times a second, only while open: the four motion eyes all the way
   round (moving things as smudges; a bright strip shows how high or low the front eyes look), the front eyes' tunnel (each thing named, with its distance; depth tints it),
   the light eyes and the buzz. V cycles: the spider being driven, each robot, off. It only reads (no noise, no
-  randomness), so play is unchanged with it open.
+  randomness), so play is unchanged with it open. While it is open a faint ring in the main view (`gazeRing`) marks
+  what the front eyes are centred on (the camera looks about 17 degrees further down than they do).
 - **The brain view** (brainview.js `YS.BrainView(canvas, {inputs, outputs})`, game.js; the Brain button, N, shown
   while a robot with a learned brain is along): canvas 2D, nothing at all while closed. Inputs (grouped, labelled:
   `YS.BrainView.hunterLabels()`), the thinking layers and the outputs; neurons glow with their values (warm plus,
