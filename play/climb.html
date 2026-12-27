@@ -8164,7 +8164,10 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     const holed = s => (KIT.windows || []).reduce((list, W) => list.flatMap(cutBy(W)), [s]);
     const still = [...KIT.solids.filter(s => !moves(s)).flatMap(s => s.o && s.o.e >= 0.25 && s.type === 'box' ? holed(s) : [s]), ...KIT.decor.filter(s => !moves(s))].flatMap(S.shape);
     // both glued into a few lumps for the shadow maps and the nooks (gfx.js g.merge): hundreds fewer draws a frame
-    const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge(S.scenery, LUMP);
+    // (for the nooks, what is solid is there even if it casts no shadow: left out, the LED lamp's housing, which mustn't
+    // shade its own light, was see-through to them, and what stood under it showed on its top)
+    const there = KIT.solids.filter(s => !moves(s)).flatMap(S.shape).map(([m, at, c, o]) => [m, at, c, { ...o, noCast: false }]);
+    const LUMP = 120, stillLumps = g.merge(still, LUMP), sceneryLumps = g.merge([...there, ...KIT.decor.filter(s => !moves(s)).flatMap(S.shape)], LUMP);
     const roomLumps = g.batch(S.scenery, 150);
     S.room = cam => g.drawAll(g.nearFirst(roomLumps, cam.eye));
     // what is clear, over all that is solid (see-through)
