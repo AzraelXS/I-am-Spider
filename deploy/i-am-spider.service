@@ -1,0 +1,13 @@
+# Runs server.py as your own user, at boot. Install with: deploy/install.sh (which fills in @HERE@)
+[Unit]
+Description=I am Spider (game server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 "@HERE@/server.py" --port 8010
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

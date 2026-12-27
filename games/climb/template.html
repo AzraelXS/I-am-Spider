@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>I am Spider: the house</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* FLY HUNT (games/climb): walk on anything, leap, web lines, hunt robot flies (see ENGINE.md). */
+/*BASE_CSS*/
+
+h1,#status{text-shadow:0 1px 6px rgba(0,0,0,.8)}
+/* the zoom slider sits high on the left, just under the top bar, out of the way of the left thumb on the walk stick */
+:root{--zoom-h:min(200px,30vh);--zoom-top:calc(max(112px,env(safe-area-inset-top) + 100px) + min(100px,15vh))}
+#leap,#glue,#cut,#uppies{touch-action:none;user-select:none;-webkit-user-select:none}
+button kbd{font:inherit;font-size:12px;opacity:.65;margin-left:6px;border:1px solid currentColor;border-radius:5px;padding:0 5px}
+body[data-input=touch] button kbd{display:none}
+/* a controller's buttons (pilot.js): the Xbox letters in their colours, View and Menu as little pills */
+button kbd.pad{opacity:1;border:0;border-radius:50%;width:22px;height:22px;padding:0;display:inline-grid;place-items:center;font-size:13px;font-weight:700;color:#111;vertical-align:1px}
+kbd.pad.a{background:#5ecb3a}kbd.pad.b{background:#ff4b3e}kbd.pad.x{background:#3b8cff;color:#fff}kbd.pad.y{background:#ffc928}
+kbd.pad.sys{background:#d8dde3;border-radius:7px;width:auto;padding:0 6px}
+kbd.pad.dpad{background:#d8dde3;border-radius:6px}
+/* the spider's remote (pilot.js): a tray of the room's switches over the Remote button, lit for the ones that are on */
+#remotetray{position:fixed;left:0;bottom:120px;display:flex;gap:6px;padding:6px;background:var(--panel);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:4}
+#remotetray[hidden]{display:none}
+#remotetray button{min-height:48px;min-width:76px;font-size:15px;padding:0 10px;opacity:.75}
+#remotetray button[aria-pressed=true]{opacity:1;background:var(--acc);color:#111;box-shadow:0 0 14px var(--acc)}
+#remotetray button[hidden]{display:none}
+button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+/* the touch sticks (pilot.js): walk (left), look (right), resting faint where they'd be; drawn where a thumb comes
+   down. Leap's stick shows only while it is held, round the thumb on the button */
+.stick{position:fixed;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(13,19,30,.25);pointer-events:none;opacity:.3;transition:opacity .2s;z-index:3}
+.stick.on{opacity:.9;translate:none!important;transition:none}
+.stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.stick.walk{translate:max(80px,calc(env(safe-area-inset-left) + 70px)) calc(100dvh - 230px)}
+.stick.look{translate:calc(100vw - max(80px,calc(env(safe-area-inset-right) + 70px))) calc(100dvh - 230px)}
+.stick.leap{opacity:0;border-color:var(--acc)}.stick.leap.on{opacity:.95}.stick.leap i{background:var(--acc)}
+#sideways{pointer-events:auto;display:block;min-height:36px;font-size:14px;margin:0 0 6px}
+/* thumbs (tablets, and phones turned sideways): the hunting buttons gather round the right thumb, Leap the biggest,
+   and the rest sit in the middle along the bottom, leaving the left of the screen to the walk stick */
+@media (pointer:coarse) and (min-width:640px){
+  /* --lx, --ly: where the look stick rests (its centre, from the bottom right corner); Leap sits just above it and a
+     little to the right, so the right thumb goes from looking to leaping and back with a short hop */
+  :root{--sr:max(14px,env(safe-area-inset-right));--sb:max(14px,env(safe-area-inset-bottom));--big:92px;--sm:66px;--lx:120px;--ly:110px;--rside:calc(var(--sr) + var(--lx) + 78px + var(--sm) + 10px)}
+  .dock{left:0;right:0;width:auto;transform:none;background:none;backdrop-filter:none;padding:0;bottom:var(--sb);pointer-events:none}
+  .dock .row{justify-content:center;margin:0 var(--rside) 0 max(170px,calc(env(safe-area-inset-left) + 160px));gap:6px}
+  .dock .row>button{flex:0 0 auto;pointer-events:auto;min-height:40px;font-size:13px;padding:0 10px;background:var(--panel);backdrop-filter:blur(6px)}
+  #leap,#glue,#cut,#uppies{position:fixed;border-radius:50%;padding:0;display:grid;place-items:center;box-shadow:0 3px 14px rgba(0,0,0,.45)}
+  #leap{right:calc(var(--sr) + 4px);bottom:calc(var(--sb) + var(--ly) + 66px);width:var(--big);height:var(--big);font-size:18px;background:var(--acc)}
+  #glue,#cut,#uppies{width:var(--sm);height:var(--sm);font-size:14px}
+  #uppies{right:calc(var(--sr) + var(--big) + 16px);bottom:calc(var(--sb) + var(--ly) + 76px)}
+  #glue{right:calc(var(--sr) + var(--lx) + 72px);bottom:var(--sb)}
+  #cut{right:calc(var(--sr) + var(--lx) + 78px);bottom:calc(var(--sb) + var(--sm) + 14px)}
+  #hint{top:max(84px,calc(env(safe-area-inset-top) + 74px));bottom:auto;max-width:min(560px,calc(100% - 40px))}
+  .stick.walk{translate:max(90px,calc(env(safe-area-inset-left) + 80px)) calc(100dvh - var(--sb) - var(--ly))}
+  .stick.look{translate:calc(100vw - var(--sr) - var(--lx)) calc(100dvh - var(--sb) - var(--ly))}
+}
+@media (pointer:coarse) and (min-width:640px) and (max-height:500px){
+  :root{--big:78px;--sm:56px;--lx:96px;--ly:86px}
+  /* no room by the left edge (the walk stick): the zoom slider lies along the top middle, called up by a tap round there */
+  .zoomer{left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(280px,calc(100% - 400px));height:44px;flex-direction:row-reverse;padding:0 4px}
+  .zoomer .ztrack{height:100%}
+  .zoomer .ztrack::before{left:14px;right:14px;top:50%;bottom:auto;width:auto;height:4px;margin:-2px 0 0}
+  .zoomer .ztrack i{top:50%;left:calc(14px + (1 - var(--t)) * (100% - 28px))}
+  #hint{font-size:12px;top:max(64px,calc(env(safe-area-inset-top) + 54px));max-width:min(460px,calc(100% - 420px))}
+  .stick.walk{translate:max(84px,calc(env(safe-area-inset-left) + 74px)) calc(100dvh - var(--sb) - var(--ly))}
+}
+#ptr{position:fixed;left:0;top:0;width:40px;height:40px;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(255,60,40,.9) 0 5px,transparent 6px);filter:drop-shadow(0 0 4px rgba(0,0,0,.8))}
+#ptr::after{content:'';position:absolute;right:0;top:12px;border:8px solid transparent;border-left:14px solid #ff4a32}
+#crew{font-size:13px;color:var(--dim);text-shadow:0 1px 6px rgba(0,0,0,.8)}#crew:empty{display:none}
+/* name tags over the other players' spiders (together.js) */
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;font-size:14px;font-weight:700;color:var(--ink);background:var(--panel);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:2px 8px;white-space:nowrap;transition:opacity .2s}
+.tag span{font-weight:500;color:var(--acc)}
+.tag.behind{opacity:.5}
+.tag.robot b{color:var(--acc)}
+#eyepanel{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(96px,calc(env(safe-area-inset-top) + 84px));margin:0;width:min(300px,44vw);background:var(--panel);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 6px 4px;pointer-events:none}
+#eyepanel figcaption{font-size:13px;font-weight:700;color:var(--acc);padding:0 4px 4px}
+#eyecv{position:static;display:block;width:100%;height:auto;aspect-ratio:5/3;touch-action:auto}
+.dock .row{flex-wrap:wrap}.dock .row>button{flex:1 0 auto}
+#hint{--hint-gap:122px} /* the dock's buttons take two rows */
+#brainpanel{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(84px,calc(env(safe-area-inset-top) + 74px));bottom:150px;width:min(460px,48vw);display:grid;grid-template-rows:auto 1fr auto auto;gap:4px;background:rgba(13,19,30,.93);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 8px;z-index:2}
+#brainpanel header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#brainpanel header b{color:var(--acc);font-size:14px}
+#braincv{position:static;width:100%;height:100%;min-height:0;touch-action:manipulation}
+#neuron{font-size:13px;color:var(--ink);min-height:2.6em}
+#moments{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#moments:empty,#moments.none{display:none}
+#moments canvas{position:static;width:100%;height:auto;aspect-ratio:5/3;background:rgba(0,0,0,.25);border-radius:6px;touch-action:auto}
+#freed{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:13px;color:var(--dim);background:var(--panel);padding:6px 12px;border-radius:9px;pointer-events:none}
+
+#ys-wardrobe{pointer-events:auto;display:inline-block;margin:2px 0 6px;font-weight:700;font-size:14px;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:6px 12px}
+#recdot{font-size:13px;font-weight:700;color:#ffb3a8;margin-top:2px}#recdot::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5a4a;margin-right:6px;vertical-align:1px;animation:recblink 2s infinite}
+@keyframes recblink{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){#recdot::before{animation:none}}
+#ys-wardrobe:hover{background:rgba(255,255,255,.14)}#ys-wardrobe:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D house a robot spider can climb all over, hunting robot flies"></canvas>
+<div class="top">
+  <div><h1>I am <b>Spider</b></h1><a id="ys-wardrobe" href="index.html">Wardrobe</a><button id="sideways" hidden>Sideways</button><div id="status">Booting servos</div><div id="recdot" hidden title="This hunt is being recorded so the robot gym can learn from it (the grown-up’s switch in the Wardrobe)">Recording for the robot gym</div><div id="crew"></div></div>
+  <div class="card"><div>Flies<strong id="flies">0</strong></div><div>Line<strong id="line">none</strong></div></div>
+</div>
+<div id="hint">Hunt the robot flies! Click to look around, WASD to walk on anything (A and D crab-walk sideways, S backs up), Shift to sneak up. Tap Space (or click) for a big leap, or hold it to aim: move the mouse up or down while holding to leap further or shorter, release to leap. Looking up or down, your spider sits back or leans to see. E glues a safety line, E again fixes it as a web strand. X snips the line or a nearby strand. Tap Q for uppies, or hold Q and move the mouse to wave your front legs. Walk up the wall to the switch by the window and bump a lever to work the lamp or the fan, or do it from anywhere with your spider's remote: L for the lamp, F for the fan (or the Remote button). Hang off a fan blade on a safety line, then press F for a carnival ride! Two chains hang under the lamp, yellow for the light and blue for the fan: climb onto one, or jump off it on a line, and it clicks. The switch on the back of the cooker's hob (O on the remote) lights its rings: flies that buzz over them go up in smoke, but keep your own feet off! Crawl into the kettle (under its lid, or up the spout) and have the hob switched on for a surprise! With a robot along, G takes its wheel (G again gives it back), T tosses it a treat and H sends it home. V shows what a spider's eyes see, and N shows a learned robot's brain thinking. R takes you back up to the counter. M mutes. Esc frees the mouse.</div>
+<div id="freed" hidden>Mouse is steering the camera. Press Esc to free it for the buttons.</div>
+<div id="tags" aria-hidden="true"></div>
+<div id="ptr" hidden aria-hidden="true"></div>
+<div id="toast"></div>
+<section id="brainpanel" hidden aria-labelledby="brainwho">
+  <header><b id="brainwho"></b></header>
+  <canvas id="braincv" role="img" aria-label="The robot's brain: what it sees on the left, its thinking neurons in the middle, what it does on the right. Tap a neuron to learn about it"></canvas>
+  <div id="neuron" role="status">Tap a dot to learn what it does.</div>
+  <div id="moments"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+</section>
+<figure id="eyepanel" hidden><figcaption id="eyewho"></figcaption><canvas id="eyecv" role="img" aria-label="What the spider's eyes see: moving smudges all around, and its front eyes' sharp view ahead"></canvas></figure>
+<div class="dock"><div class="row">
+  <button id="leap" class="primary">Leap<kbd>Space</kbd></button>
+  <button id="uppies">Uppies<kbd>Q</kbd></button>
+  <button id="glue">Web<kbd>E</kbd></button>
+  <button id="cut">Snip<kbd>X</kbd></button>
+  <button id="reset">Reset<kbd>R</kbd></button>
+  <button id="robot" title="Bring a robot spider to hunt with you (twice for two)">Robot<kbd>B</kbd></button>
+  <button id="home" hidden title="Send the nearest robot spider home">Home<kbd>H</kbd></button>
+  <button id="wheel" hidden aria-pressed="false" title="Take the wheel of your robot friend and show it how to hunt (again to give it back)">Drive<kbd>G</kbd></button>
+  <button id="treat" hidden title="Toss your robot friend a glow-jelly treat: Good spider!">Treat<kbd>T</kbd></button>
+  <button id="brainbtn" hidden aria-pressed="false" title="Look inside your robot's brain as it thinks">Brain<kbd>N</kbd></button>
+  <button id="remote" aria-pressed="false" title="Your spider's remote: work the lamp, the fan and the hob from anywhere">Remote</button>
+  <button id="eyes" aria-pressed="false" title="See what a spider's eight eyes tell it: yours, then each robot's (again to close)">Eyes<kbd>V</kbd></button>
+  <button id="snd" aria-pressed="true">Sound<kbd>M</kbd></button>
+</div></div>
+<div id="remotetray" hidden role="group" aria-label="Spider remote">
+  <button id="rlight" aria-pressed="true">&#x1F4A1; Lamp<kbd>L</kbd></button>
+  <button id="rfan" aria-pressed="false">&#x1F300; Fan<kbd>F</kbd></button>
+  <button id="rhob" aria-pressed="false">&#x1F525; Hob<kbd>O</kbd></button>
+</div>
+<script>
+/*SCRIPTS*/
+</script>
+</body>
+</html>
