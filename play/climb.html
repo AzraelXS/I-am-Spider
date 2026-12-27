@@ -111,6 +111,14 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   .stick.walk{translate:max(84px,calc(env(safe-area-inset-left) + 74px)) calc(100dvh - var(--sb) - var(--ly))}
 }
 #gaze{position:fixed;left:-13px;top:-13px;width:26px;height:26px;box-sizing:border-box;border:2px solid rgba(255,255,255,.6);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35)}
+#gaze.finder{width:34px;height:34px;left:-17px;top:-17px;border-color:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 0 calc(var(--k,0)*12px) rgba(94,203,58,.85)}
+/* hide and seek (seek.js) */
+#seekline{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);font-size:18px;font-weight:700;color:var(--ink);background:var(--panel);border:1px solid var(--acc);padding:6px 14px;border-radius:10px;pointer-events:none;text-align:center;font-variant-numeric:tabular-nums;z-index:2}#seekline:empty{display:none}
+@media (max-width:760px){#seekline{top:max(240px,calc(env(safe-area-inset-top) + 232px));width:max-content;max-width:calc(100% - 40px);box-sizing:border-box;font-size:15px}}
+@media (max-width:760px) and (max-height:500px){#seekline{top:60px}}
+#blind{position:fixed;inset:0;z-index:7;background:#0b0f17;display:grid;place-content:center;text-align:center;gap:6px;padding:20px}#blind[hidden]{display:none}
+#blind h2{margin:0;color:var(--acc);font-size:34px}#blind p{margin:0;color:var(--dim)}#blindn{font-size:min(38vh,200px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+#seekbox{z-index:6;width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}#seekbox[hidden]{display:none}#seekbox h3{margin:0 0 6px}#seekbox div{display:grid;gap:8px}
 #ptr{position:fixed;left:0;top:0;width:40px;height:40px;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(255,60,40,.9) 0 5px,transparent 6px);filter:drop-shadow(0 0 4px rgba(0,0,0,.8))}
 #ptr::after{content:'';position:absolute;right:0;top:12px;border:8px solid transparent;border-left:14px solid #ff4a32}
 #crew{font-size:13px;color:var(--dim);text-shadow:0 1px 6px rgba(0,0,0,.8)}#crew:empty{display:none}
@@ -150,6 +158,9 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   <div class="card"><div>Flies<strong id="flies">0</strong></div><div>Line<strong id="line">none</strong></div></div>
 </div>
 <div id="startbox" class="modal" role="dialog" aria-label="Where to start" hidden><h3>Where do you wake up?</h3></div>
+<div id="seekbox" class="modal" role="dialog" aria-label="Hide and seek" hidden><h3>Hide and seek</h3><p id="seekhow"></p><div></div></div>
+<div id="seekline" role="status"></div>
+<div id="blind" hidden><h2>No peeking!</h2><div id="blindn"></div><p>Everybody is hiding. To find them, look right at them.</p></div>
 <div id="freed" hidden>Mouse is steering the camera. Press Esc to free it for the buttons.</div>
 <div id="tags" aria-hidden="true"></div>
 <div id="gaze" hidden aria-hidden="true"></div>
@@ -175,6 +186,7 @@ button.primary kbd.pad{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
   <button id="brainbtn" hidden aria-pressed="false" title="Look inside your robot's brain as it thinks">Brain<kbd>N</kbd></button>
   <button id="remote" aria-pressed="false" title="Your spider's remote: work the lamp, the fan and the hob from anywhere">Remote</button>
   <button id="eyes" aria-pressed="false" title="See what a spider's eight eyes tell it: yours, then each robot's (again to close)">Eyes<kbd>V</kbd></button>
+  <button id="seek" aria-haspopup="dialog" aria-expanded="false" aria-controls="seekbox" title="Play hide and seek with everyone here">Hide &amp; seek</button>
   <button id="snd" aria-pressed="true">Sound<kbd>M</kbd></button>
 </div></div>
 <div id="remotetray" hidden role="group" aria-label="Spider remote">
@@ -6125,6 +6137,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
 
     // ---- what the server says ----
     function welcome(m) {
+      if (R.onGame) R.onGame(m.game || null); // (a game of hide and seek already going: seek.js)
       for (const id of [...others.keys()]) drop(id);
       for (const p of m.peers || []) add1(p);
       // the room's strands, plus mine it doesn't have yet (made before connecting, or while the connection was down)
@@ -6146,10 +6159,11 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     if (fan) fan.onFlip = flipped;
     if (ck) ck.onFlip = flipped;
     if (ck) ck.onCrisp = fl => { if (net && net.isHost() && others.size) net.send({ t: 'fan', ...(fan && fan.snap()), hob: ck.on, cr: [v3(fl.p)] }); };
-    function lost() { const had = others.size; for (const id of [...others.keys()]) drop(id); if (had) toast('Lost the game server', 1500); }
+    function lost() { if (R.onGame) R.onGame(null); const had = others.size; for (const id of [...others.keys()]) drop(id); if (had) toast('Lost the game server', 1500); }
     function full() { toast(`The ${PLACE.name} is full!`, 1800); }
     function message(m) {
       if (m.t === 's') return state(m);
+      if (m.t === 'game') { if (R.onGame) R.onGame(m); return; }
       if (m.t === 'bot') { const b = bots.find(x => x.key === m.ref); if (b) { b.id = b.d.netId = Number.isInteger(m.id) ? m.id : null; if (!b.id) toast(`No room for a robot in this ${PLACE.name}`, 1500); } return; }
       if (m.t === 'flies') { if (!net.isHost() && m.from === net.host) flies.follow(m.f); return; }
       if (m.t === 'eat') { if (net.isHost() && Number.isInteger(m.i) && ok3(m.p)) flies.claim(m.i, m.p, m.from); return; }
@@ -6228,7 +6242,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
       // what this spider is standing on, from last frame: another spider carries it along
       const under = sp.state === 'stick' ? sdf.bodyAt(sp.p, T.RIDE * RIDE_REACH) : null, was = on;
       on = under ? under.owner : null;
-      if (on !== null && on !== was && now() - onSince > 2) { const o = others.get(on) || locals(on); if (o) toast(`Piggyback on ${o.name}!`, 1200); }
+      if (on !== null && on !== was && now() - onSince > 2) { const o = others.get(on) || locals(on); if (o) toast(R.secret(on) ? 'Piggyback on\u2026 somebody!' : `Piggyback on ${o.name}!`, 1200); }
       if (on !== null) onSince = now();
       meF = sp.drawFrame(); stamp++;
       for (const o of others.values()) { o.eat = Math.max(0, o.eat - dt); show(o, dt); }
@@ -6290,7 +6304,7 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     function label(cam, W, H) {
       for (const o of others.values()) {
         const at = add(o.c.p, mul(o.c.up, 0.75 * T.L)), q = o.seen && cam.project(at, W, H);
-        if (!q || q[0] < -60 || q[0] > W + 60 || q[1] < -30 || q[1] > H + 30) { o.tag.hidden = true; continue; }
+        if (R.secret(o.id) || !q || q[0] < -60 || q[0] > W + 60 || q[1] < -30 || q[1] > H + 30) { o.tag.hidden = true; continue; }
         o.tag.hidden = false;
         o.tag.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -100%)`;
         const far = len(sub(at, cam.eye));
@@ -6304,16 +6318,19 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
     function removeBot(b) { const i = bots.indexOf(b); if (i < 0) return; bots.splice(i, 1); if (b.id && net) net.send({ t: 'bot-', id: b.id }); }
     // every other spider as something to climb (a robot of this page uses all of them)
     const shapesAll = () => [...others.values()].filter(o => o.seen).flatMap(o => o.c.shapes(o.id, BODY_K));
-    return {
+    // secret(id): don't show who that is; onGame(m): news of a game (both seek.js's). forget(): nobody is seen until they are heard from again
+    const R = {
+      secret: () => false, onGame: null, forget: () => { for (const o of others.values()) { o.buf = []; o.seen = false; o.F = o.Fprev = o.carF = null; } },
       net, tick, hunt, label, addBot, removeBot, shapesAll, setLocals: f => { locals = f; },
       frameOf: id => { const o = others.get(id); return o && o.F ? { Fprev: o.Fprev, F: o.F } : null; },
       others: () => [...others.values()].filter(o => o.seen),
       crew: () => [...others.values()].map(o => o.name),
       slot: () => net && net.open && others.size ? 1 + (net.id - 1) % 4 : 0,
-      riding: () => { const o = on !== null && others.get(on); return o ? o.name : null; },
+      riding: () => { const o = on !== null && others.get(on); return o ? R.secret(on) ? 'somebody' : o.name : null; },
       alone: () => !net || !net.open || !others.size,
       isHost: () => !net || net.isHost(),
     };
+    return R;
   };
 })(globalThis.YS = globalThis.YS || {});
 
@@ -6831,6 +6848,14 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
   };
   YS.SpiderSenses.things = things;
   YS.SpiderSenses.gaze = gaze;
+  // does it see a thing at q with its big front eyes (seek.js)? {yaw, pitch, dist} or null. As above (front eyes), but
+  // through clear acrylic too: a robot's senses stop there, and its brain was trained that way
+  YS.SpiderSenses.sees = (match, d, q) => {
+    const { eye, G } = gaze(d), r = sub(q, eye), x = dot(r, G.x), y = dot(r, G.y), z = dot(r, G.z), dist = len(r);
+    const yaw = Math.atan2(-x, z), pitch = Math.atan2(y, Math.hypot(x, z));
+    if (dist > S.FRONT_RANGE || Math.hypot(yaw, pitch) > S.FRONT_CONE || match.sdf.march(eye, q, 0, true) < dist - 0.4 * L) return null;
+    return { yaw, pitch, dist };
+  };
   // s.vec (or a recording's senses: -1..1) back into the plain parts the eye view draws: what a brain was given at
   // some moment, as a picture (the brain view shows a neuron's best moments with it)
   YS.SpiderSenses.decode = v => {
@@ -9001,6 +9026,75 @@ YS.data["brain"] = {"v":1,"sizes":[139,192,192,10],"params":"3fecPA5/Db7+5pw8FiM
   YS.BrainView.hunterOut = (i, v) => i < YS.HUNTER.CONT ? { text: (v >= 0 ? '+' : '') + Math.max(-1, Math.min(1, v)).toFixed(1), on: Math.abs(v) > 0.3 } : { text: v > 0 ? 'yes' : '', on: v > 0 };
 })(globalThis.YS = globalThis.YS || {});
 
+// climb · seek: hide and seek, for two or more playing together. One spider is the finder: it counts with its eyes shut
+// while the others hide, then has to find them, and finding is looking: its big front eyes on the hidden spider, nothing
+// solid in between (clear acrylic is see-through), near enough, for a moment. Just what the eye view shows.
+//   const H = YS.HideSeek(match, me, crew, { name, news(kind, who) })     H.tick(dt) each frame
+//   H.start(id: who finds)  H.stop()     H.on, H.role ('finder', 'hider', 'found', 'watch' or null), H.blind, H.seeking, H.pinned
+//   H.look: how far along spotting someone is, 0..1     H.show(senses): adds who it sees to an eye view
+// The server (server.py: Live) keeps the game: who finds, who is found, the time. While the finder counts it isn't sent
+// where anyone is, so there is nothing to peek at; and it checks each find against where both spiders last were.
+// Until they are found, nobody's name shows (crew.secret).
+(function (YS) {
+  const S = YS.SEEK = { RANGE: 100, HOLD: 0.6, HINT: 60, FIRST: 90 }; // cm; seconds of looking; a hint every so often (s), the first after FIRST
+  YS.HideSeek = function (match, me, crew, on = {}) {
+    const say = on.news || (() => {}), held = new Map(), asked = new Map();
+    let G = null, until = 0, began = 0, hint = '', hintN = 0, saw = [];
+    const now = () => performance.now() / 1000, id = () => crew.net && crew.net.open ? crew.net.id : null;
+    const nameOf = i => i === id() ? on.name || 'You' : (crew.net && crew.net.peers.get(i) || {}).name || 'Someone';
+    const H = {
+      look: 0, nameOf, left: () => Math.max(0, until - now()),
+      get on() { return !!G; }, get game() { return G; }, get hint() { return hint; },
+      get role() { return !G ? null : G.seeker === id() ? 'finder' : !G.hiders.includes(id()) ? 'watch' : G.found.includes(id()) ? 'found' : 'hider'; },
+      get blind() { return !!G && G.phase === 'hide' && H.role === 'finder'; },
+      get seeking() { return !!G && G.phase === 'seek' && H.role === 'finder'; },
+      get pinned() { return !!G && G.phase === 'seek' && H.role === 'hider'; }, // (no jumping to another room once the finder is looking)
+      get hidden() { return G ? G.hiders.filter(i => !G.found.includes(i)) : []; },
+      // everyone who can play: [{id, name}], this page's own first (robots sit it out)
+      players: () => id() === null ? [] : [{ id: id(), name: on.name || 'You' }, ...[...crew.net.peers.values()].filter(p => !p.bot && p.id !== id()).map(p => ({ id: p.id, name: p.name }))],
+      start(by) { crew.net.send({ t: 'seek', by }); },
+      stop() { crew.net.send({ t: 'seek', stop: 1 }); },
+      tick(dt) {
+        H.look = 0; saw = [];
+        if (!H.seeking) { held.clear(); return; }
+        const t = now(), hide = H.hidden;
+        for (const o of crew.others()) {
+          const s = YS.SpiderSenses.sees(match, me, o.c.p);
+          if (s) saw.push({ kind: 'spider', yaw: s.yaw, pitch: s.pitch, dist: s.dist, moving: Math.hypot(...o.c.v) > YS.SENSES.MOVE_MIN, stuck: false });
+          if (!hide.includes(o.id)) continue; // (found already: only to show)
+          const h = Math.max(0, Math.min(S.HOLD, (held.get(o.id) || 0) + (s && s.dist <= S.RANGE ? dt : -2 * dt)));
+          held.set(o.id, h); H.look = Math.max(H.look, h / S.HOLD);
+          if (h >= S.HOLD && !(t - asked.get(o.id) < 1)) { asked.set(o.id, t); crew.net.send({ t: 'found', id: o.id }); } // (again, if no answer comes)
+        }
+        // stuck? which room somebody is in
+        const n = t - began < S.FIRST ? 0 : 1 + Math.floor((t - began - S.FIRST) / S.HINT), rooms = match.place.air.rooms;
+        if (n > hintN && rooms) {
+          hintN = n;
+          const at = [...new Set(crew.others().filter(o => hide.includes(o.id)).map(o => rooms[YS.roomOf(match.place.air, o.c.p)].name))];
+          if (at.length) { hint = at.join(', '); say('hint', hint); }
+        }
+      },
+      show(s) { const far = s.front.filter(f => f.kind !== 'spider' || !saw.some(q => Math.abs(q.dist - f.dist) < 0.5 && Math.abs(q.yaw - f.yaw) < 0.02)); s.front = [...far, ...saw]; return s; },
+    };
+    crew.secret = i => !!G && !G.found.includes(i);
+    crew.onGame = m => {
+      if (!m || (m.phase !== 'hide' && m.phase !== 'seek')) {
+        const was = G, role = H.role; G = null; held.clear(); hint = '';
+        if (m && m.why === 'few') say('few'); else if (was) say('over', { why: m ? m.why : 'lost', role, was, next: m && m.next });
+        return;
+      }
+      const was = G; G = { phase: m.phase, seeker: m.seeker, hiders: m.hiders || [], found: m.found || [] }; until = now() + (+m.left || 0);
+      if (!was || was.phase !== G.phase) {
+        if (G.phase === 'hide') { hint = ''; hintN = 0; asked.clear(); if (H.blind) crew.forget(); }
+        else began = now();
+        say(G.phase, H.role);
+      }
+      for (const i of G.found) if (was && !was.found.includes(i)) say('found', i);
+    };
+    return H;
+  };
+})(globalThis.YS = globalThis.YS || {});
+
 // Fly hunt (climb.html): walk on anything, leap, hang from a safety line, climb back, and hunt robot flies.
 {
 const { add, sub, mul, dot, len, norm, lerp, clamp, damp, ball } = YS.math, P = YS.palette;
@@ -9019,6 +9113,9 @@ const sp = match.climber(), me = match.add(YS.ClimbDriver(sp, match, { rnd: matc
 // counter (the server's number for the page picks it); one still waiting at the start when the others are found
 // moves over to it
 const crew = match.crew = YS.ClimbTogether(sp, sdf, flies, n => { if (sp.state === 'stick' && !sp.line && len(sub(sp.p, startAt(0))) < L) sp.place(startAt(n)); }, fan, { cooker: match.cooker, place: KIT });
+
+// hide and seek (seek.js), with whoever else is here
+const hs = YS.HideSeek(match, me, crew, { name: YS.store.server && YS.store.server.player && YS.store.server.player.name, news: (k, x) => seekNews(k, x) });
 
 const canvas = document.getElementById('c'), $ = id => document.getElementById(id);
 const g = YS.Gfx(canvas, { ...KIT.haze, light: KIT.sun });
@@ -9074,6 +9171,7 @@ const roomTick = () => {
 };
 // playing together, a reset only takes back this spider's strands and leaves the shared flies be
 const reset = () => {
+  if (hs.pinned) { YS.ui.toast('No jumping away while you\u2019re hiding!', 1400); return; }
   if (drivenBot) { const b = drivenBot; match.reset(b.d, match.drivers.indexOf(b.d) + 2, false); view.t = b.d.sp.p.slice(); return; } // driving: the robot goes back to the start
   if (rec) rec.event('R'); match.reset(me, crew.slot(), crew.alone()); view.t = sp.p.slice();
 };
@@ -9086,14 +9184,14 @@ if (starts.length) {
     const b = document.createElement('button'), i = document.createElement('small'); b.type = 'button'; b.dataset.start = s.id; b.textContent = s.name; i.textContent = s.about; b.append(i);
     b.onclick = () => {
       YS.store.set(START, s.id); open(false); if (canvas.focus) canvas.focus();
-      if (s.id === match.home.id) return;
+      if (s.id === match.home.id || hs.pinned) return;
       if (rec && rec.on) rec.stop('start'); // (a replay begins where the recording did)
       if (drivenBot) handBack();
       match.setStart(s.id); reset(); show(); roomIn = YS.roomOf(KIT.air, sp.p); YS.ui.toast(s.name, 1100);
     };
     startBox.append(b);
   }
-  startBtn.hidden = false; startBtn.onclick = () => open(startBox.hidden);
+  startBtn.hidden = false; startBtn.onclick = () => { if (hs.pinned) YS.ui.toast('No jumping away while you\u2019re hiding!', 1400); else open(startBox.hidden); };
   for (const t of ['keydown', 'keyup']) startBox.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') { open(false); startBtn.focus({ preventScroll: true }); } });
   show(); setTimeout(() => { if (!picked) open(true); });
 }
@@ -9128,6 +9226,7 @@ const flip = me.flip;
 const robots = [], botLevel = qs.get('botlevel') === 'easy' ? 'easy' : 'normal';
 crew.setLocals(match.framesOf);
 function robot() {
+  if (hs.on) { YS.ui.toast('Robots sit out hide and seek', 1300); return; }
   if (robots.length >= 2) { YS.ui.toast('Two robots is the most. Home sends one home.', 1600); return; }
   if (rec) rec.event('B', botLevel);
   if (robotBrain && rec && rec.on) rec.stop('brain');
@@ -9236,7 +9335,8 @@ function lookThrough(dt) {
   eyeT = 0.1;
   const b = robots.find(x => x.d === eyesOf);
   YS.ui.text('eyewho', `\u{1F441} ${b ? b.name + '\u2019s' : 'Your spider\u2019s'} eyes${b && b.d.pilot && b.d.pilot.mode === 'learned' ? ' (what its brain sees)' : ''}`);
-  eyeView.draw(eyeSaw = YS.SpiderSenses(match, eyesOf, {}));
+  eyeSaw = YS.SpiderSenses(match, eyesOf, {}); if (hs.seeking && eyesOf === me) hs.show(eyeSaw);
+  eyeView.draw(eyeSaw);
 }
 // the ring in the main view: where those eyes are looking. (The camera sits behind and above, tipped down to show the
 // ground ahead, so what they are centred on is up the screen, not in its middle.) As far off as the thing they look
@@ -9244,8 +9344,9 @@ function lookThrough(dt) {
 function gazeRing(dt) {
   const el = $('gaze'), W = canvas.clientWidth, H = canvas.clientHeight;
   let q = null;
-  if (eyesOf) {
-    const { eye, G } = YS.SpiderSenses.gaze(eyesOf), R = YS.SENSES.FRONT_RANGE;
+  const who = eyesOf || (hs.seeking ? me : null); // (the finder in hide and seek always has it)
+  if (who) {
+    const { eye, G } = YS.SpiderSenses.gaze(who), R = YS.SENSES.FRONT_RANGE;
     let far = sdf.march(eye, add(eye, mul(G.z, R)), 0, true), off = 4 * Math.PI / 180;
     if (eyeSaw) for (const f of eyeSaw.front) { const o = Math.hypot(f.yaw, f.pitch); if (o < off) { off = o; far = Math.min(far, f.dist); } }
     gazeFar = gazeFar ? 1 / (1 / gazeFar + (1 / Math.max(far, 1) - 1 / gazeFar) * damp(14, dt)) : Math.max(far, 1); // (eased, so it doesn't jump at every edge)
@@ -9253,7 +9354,59 @@ function gazeRing(dt) {
     if (sdf.march(cam.eye, at, 0, true) > d - 3) q = cam.project(at, W, H);
   }
   el.hidden = !q;
-  if (q) el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
+  if (q) { el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; el.style.setProperty('--k', hs.look.toFixed(2)); }
+}
+
+// ---- hide and seek (seek.js): the button and its box (who finds?), the finder's shut eyes, and the line at the top ----
+const seekBox = $('seekbox'), clock = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
+let nextFinder = null;
+function seekOpen(open) {
+  seekBox.hidden = !open; $('seek').setAttribute('aria-expanded', String(open));
+  if (!open) { if (canvas.focus) canvas.focus(); return; }
+  if (document.exitPointerLock) document.exitPointerLock();
+  const list = seekBox.querySelector('div'), all = hs.players(); list.textContent = '';
+  const add = (text, go, first) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (first) b.className = 'primary'; b.onclick = () => { seekOpen(false); if (go) go(); }; list.append(b); return b; };
+  $('seekhow').textContent = hs.on ? 'A game is going.' : all.length < 2 ? 'You need somebody to hide from! Open the game on another phone, tablet or computer, then come back here.' : 'Everyone else gets a minute to hide. Who does the finding?';
+  if (hs.on) add('Stop the game', hs.stop);
+  else if (all.length > 1) {
+    const next = all.some(p => p.id === nextFinder) ? nextFinder : null;
+    all.forEach((p, i) => add((i ? p.name : `Me${hsName(p)}`) + (p.id === next ? ' (found first last time)' : ''), () => hs.start(p.id), p.id === next));
+    add('Surprise us!', () => hs.start(all[Math.floor(Math.random() * all.length)].id), next === null);
+  }
+  add('Close', null).focus({ preventScroll: true });
+}
+const hsName = p => p.name === 'You' ? '' : ` (${p.name})`;
+$('seek').onclick = () => seekOpen(seekBox.hidden);
+for (const t of ['keydown', 'keyup']) seekBox.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') seekOpen(false); });
+addEventListener('keydown', e => { if (hs.blind) { e.stopImmediatePropagation(); if (e.code === 'Space') e.preventDefault(); } }, true); // (the finder's eyes are shut: it stays put)
+function seekNews(k, x) {
+  if (k === 'few') { YS.ui.toast('Nobody else is here to play', 1500); return; }
+  if (k === 'hide' || k === 'seek') {
+    seekOpen(false);
+    while (robots.length) home();
+    if (k === 'hide') { if (hs.blind) { if (document.exitPointerLock) document.exitPointerLock(); me.release(); me.pilot = idle; } else if (x === 'hider') YS.ui.toast('Quick, hide!', 1600); }
+    else {
+      me.pilot = pilot;
+      YS.ui.toast(x === 'finder' ? 'Ready or not, here you come!' : 'Shh! Here they come\u2026', 1800);
+      if (x === 'finder' && eyesOf !== me) { eyesOf = me; eyeT = 0; eyeSaw = null; gazeFar = 0; $('eyepanel').hidden = false; $('eyes').setAttribute('aria-pressed', 'true'); }
+    }
+  } else if (k === 'found') { sfx.yelp(); rumble(0.5, 0.5, 200); YS.ui.toast(x === crew.net.id ? 'You\u2019ve been spotted!' : `Found ${hs.nameOf(x)}!`, 1800); }
+  else if (k === 'hint') YS.ui.toast('Here\u2019s a hint!', 1600);
+  else if (k === 'over') {
+    me.pilot = pilot; nextFinder = x.next || null;
+    const kept = x.was.hiders.filter(i => !x.was.found.includes(i)).map(hs.nameOf);
+    YS.ui.toast(x.why === 'found' ? (x.role === 'finder' ? 'You found everybody!' : 'Everybody is found!') : x.why === 'time' ? (x.role === 'hider' ? 'You were never found! You win!' : `Time\u2019s up! Never found: ${kept.join(', ')}`) : 'Hide and seek is over', 3000);
+  }
+}
+function seekTick(dt) {
+  if (hs.seeking && sp.state === 'stick') sp.face(me.fwd(), 8, dt); // (standing still, a spider doesn't turn with the view: the finder's has to look where its player does)
+  hs.tick(dt);
+  const blind = $('blind'), left = clock(hs.left()), n = hs.hidden.length, role = hs.role, hiding = hs.on && hs.game.phase === 'hide';
+  if (blind.hidden === hs.blind) blind.hidden = !hs.blind;
+  if (hs.blind) YS.ui.text('blindn', String(Math.ceil(hs.left())));
+  YS.ui.text('seekline', !hs.on || hs.blind ? '' : hiding ? (role === 'hider' ? `Hide! ${left}` : `They\u2019re hiding: ${left}`)
+    : role === 'finder' ? `${n} still hiding \u00b7 ${left}${hs.hint ? ` \u00b7 try the ${hs.hint}` : ''}` : role === 'hider' ? `Stay hidden! ${left}` : `${role === 'found' ? 'Found! ' : ''}${n} still hiding \u00b7 ${left}`);
+  $('gaze').classList.toggle('finder', hs.seeking);
 }
 
 // ---- the brain view (N, the Brain button; shown while a robot with a learned brain is along): its brain as it
@@ -9411,7 +9564,7 @@ function pointer() {
   let best = null, bd = Infinity;
   for (const fl of live) { const d = len(sub(fl.p, sp.p)); if (d < bd) { bd = d; best = fl; } }
   const seen = best && live.some(fl => { const q = cam.project(fl.p, W, H); return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && sdf.march(cam.eye, fl.p, 0, true) > len(sub(fl.p, cam.eye)) - 0.3 * L; });
-  if (!best || seen) { el.hidden = true; return; }
+  if (!best || seen || hs.on) { el.hidden = true; return; } // (not in hide and seek: it isn't pointing at a hider)
   const b = cam.basis, d = sub(best.p, cam.eye), x = dot(d, b.x), y = dot(d, b.y), ang = Math.atan2(-y, x);
   const k = Math.min((W / 2 - 40) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - 60) / Math.abs(Math.sin(ang) || 1e-6));
   el.hidden = false;
@@ -9577,11 +9730,11 @@ YS.loop(dt => {
   sfx.buzz(flies, cam); if (fan) sfx.whirr(fan, cam);
   if (match.cooker) for (const f of match.cooker.puffs) if (!f.heard) { f.heard = true; sfx.sizzle(clamp(1 - len(sub(f.p, cam.eye)) / 250, 0.15, 1)); } // a fly crisped
   if (KIT.kettle && match.cooker) for (const b of match.cooker.blasts) if (!b.heard) { b.heard = true; sfx.whoosh(clamp(1.1 - len(sub(KIT.kettle.nozzle, cam.eye)) / 300, 0.2, 1)); } // a spider fired out of the kettle
-  lookThrough(dt); gazeRing(dt);
+  seekTick(dt); lookThrough(dt); gazeRing(dt);
   brainTick(dt);
   hud();
 });
-YS.climbGame = { g, S, fan, flip, ghost: () => ghost, pad, ups, sp, sdf, view, cam, keys, reset, flies, crew, caught: () => me.caught, match, me, pilot, rec, robots, robot, home, wheel, treat, eyes, brain: brainOpen, get brainOf() { return brainOf; }, brainView, get tops() { return tops; },  get eyesOf() { return eyesOf; }, get driven() { return driven; } };
+YS.climbGame = { hs, g, S, fan, flip, ghost: () => ghost, pad, ups, sp, sdf, view, cam, keys, reset, flies, crew, caught: () => me.caught, match, me, pilot, rec, robots, robot, home, wheel, treat, eyes, brain: brainOpen, get brainOf() { return brainOf; }, brainView, get tops() { return tops; },  get eyesOf() { return eyesOf; }, get driven() { return driven; } };
 }
 
 // climb · speed test: climb.html?speed   a page that finds out what is slow on this device, by itself, in about a minute: it

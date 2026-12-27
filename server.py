@@ -75,6 +75,8 @@ LIVE_MSG = 64 * 1024        # biggest message a page may send
 LIVE_STRANDS = 240          # web strands a room keeps
 LIVE_IDLE = 75              # seconds of silence before a page counts as gone (pages ping every 10)
 LIVE_RELAY = ('s', 'flies', 'eat', 'fan')  # passed on as they are, marked with who sent them
+SEEK_HIDE, SEEK_FIND = 60, 300  # hide and seek (games/climb/seek.js): seconds to hide, and to find everybody
+SEEK_RANGE = 130            # cm: a find from further than this doesn't count (the page's own rule is 100; what it saw is a moment old)
 LIVE_BOTS = 2               # robot spiders one page can bring (they count toward LIVE_MAX)
 RECORD_CAP = 50 * 1024 * 1024  # fly hunt recordings one player can keep (bytes)
 RECORD_TAKE = re.compile(r'^[a-z0-9]{8,32}$')
@@ -717,6 +719,78 @@ class Live:
             return True
         return False
 
+    # ---- hide and seek: room['game'] = {seeker, hiders: [ids], found: [ids], phase, ends} ----
+    def _game(self, room):
+        g = room.get('game')
+        return g and {'t': 'game', 'phase': g['phase'], 'seeker': g['seeker'], 'hiders': g['hiders'], 'found': g['found'], 'left': round(max(0, g['ends'] - time.monotonic()), 1)}
+
+    def _phase(self, room, g, phase, secs):
+        g['phase'], g['ends'] = phase, time.monotonic() + secs
+        t = threading.Timer(secs, self._timeup, (room, g, phase))
+        t.daemon = True
+        t.start()
+        self._tell(room, self._game(room))
+
+    def _timeup(self, room, g, phase):
+        with self.lock:
+            if room.get('game') is g and g['phase'] == phase:  # (still that game, and no further on)
+                if phase == 'hide':
+                    self._phase(room, g, 'seek', SEEK_FIND)
+                else:
+                    self._over(room, 'time')
+
+    def _over(self, room, why):
+        g = room.pop('game', None)
+        if g:  # whoever was found first finds next time
+            self._tell(room, {'t': 'game', 'phase': 'over', 'why': why, 'next': g['found'][0] if g['found'] else None})
+
+    def _seek(self, room, me, m):
+        g = room.get('game')
+        if m.get('stop'):
+            return self._over(room, 'stopped')
+        if g:
+            return
+        people = [p['id'] for p in room['peers'].values() if not p['bot'] and not p['away']]
+        by = m.get('by') if m.get('by') in people else me['id']
+        hiders = [i for i in people if i != by]
+        if not hiders:
+            return me['ws'].send({'t': 'game', 'phase': None, 'why': 'few'})
+        room['game'] = g = {'seeker': by, 'hiders': hiders, 'found': []}
+        self._phase(room, g, 'hide', SEEK_HIDE)
+
+    def _found(self, room, me, i):
+        """The finder says it sees a hider: only if both were last heard of near each other, the finder facing that way."""
+        g = room.get('game')
+        if not g or g['phase'] != 'seek' or g['seeker'] != me['id'] or type(i) is not int or i not in g['hiders'] or i in g['found']:
+            return
+        a, b = me.get('at'), room['peers'].get(i, {}).get('at')
+        if not a or not b:
+            return
+        to = [y - x for x, y in zip(a[0], b[0])]
+        far = math.hypot(*to)
+        if far > SEEK_RANGE or (far > 5 and sum(x * y for x, y in zip(to, a[1])) < 0.25 * far):
+            return
+        g['found'].append(i)
+        self._tell(room, self._game(room))
+        if len(g['found']) == len(g['hiders']):
+            self._over(room, 'found')
+
+    def _quit(self, room, i):
+        """Someone left the room: the game goes on without them, if it can."""
+        g = room.get('game')
+        if not g or (i != g['seeker'] and i not in g['hiders']):
+            return
+        if i in g['hiders']:
+            g['hiders'].remove(i)
+            if i in g['found']:
+                g['found'].remove(i)
+        if i == g['seeker'] or not g['hiders']:
+            self._over(room, 'left')
+        elif len(g['found']) == len(g['hiders']):
+            self._over(room, 'found')
+        else:
+            self._tell(room, self._game(room))
+
     def run(self, key, player, ws):
         first = ws.recv()
         try:
@@ -738,7 +812,7 @@ class Live:
             pub = lambda p: {'id': p['id'], 'name': p['name'], 'player': p['player'], 'look': p['look'], **({'bot': True, 'owner': p['owner']} if p['bot'] else {})}
             mine = {}  # this page's robot spiders: id -> peer
             ws.send({'t': 'welcome', 'you': me['id'], 'host': room['host'], 'peers': [pub(p) for p in room['peers'].values() if p is not me],
-                     'strands': list(room['strands'].values())})
+                     'strands': list(room['strands'].values()), 'game': self._game(room)})
             self._tell(room, {'t': 'join', **pub(me), 'host': room['host']}, but=me['id'])
         try:
             while True:
@@ -759,12 +833,26 @@ class Live:
                         m['from'] = a if type(a) is int and a in mine else me['id']
                         m.pop('as', None)
                         to = m.get('to')
+                        g, shut = room.get('game'), None
+                        if t == 's':
+                            if m['from'] == me['id'] and finite(m.get('p'), 3) and finite(m.get('f'), 3):
+                                me['at'] = (m['p'], m['f'])
+                            if g and g['phase'] == 'hide':  # the finder's eyes are shut: it isn't told where anyone is
+                                shut = g['seeker']
+                                if to == shut:
+                                    continue
                         if to is not None:
                             p = room['peers'].get(to)
                             if p and p['ws']:
                                 p['ws'].send(m)
                         else:
-                            self._tell(room, m, but=me['id'])
+                            for p in room['peers'].values():
+                                if p['ws'] and p['id'] not in (me['id'], shut):
+                                    p['ws'].send(m)
+                    elif t == 'seek':
+                        self._seek(room, me, m)
+                    elif t == 'found':
+                        self._found(room, me, m.get('id'))
                     elif t == 'web+':
                         s = clean_strand(m.get('s'))
                         if s:
@@ -815,6 +903,7 @@ class Live:
                     for b in mine:
                         self._tell(room, {'t': 'leave', 'id': b, 'host': room['host']})
                     self._tell(room, {'t': 'leave', 'id': me['id'], 'host': room['host']})
+                    self._quit(room, me['id'])
 
 
 LIVE = Live()

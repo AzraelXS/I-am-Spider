@@ -73,6 +73,7 @@
 
     // ---- what the server says ----
     function welcome(m) {
+      if (R.onGame) R.onGame(m.game || null); // (a game of hide and seek already going: seek.js)
       for (const id of [...others.keys()]) drop(id);
       for (const p of m.peers || []) add1(p);
       // the room's strands, plus mine it doesn't have yet (made before connecting, or while the connection was down)
@@ -94,10 +95,11 @@
     if (fan) fan.onFlip = flipped;
     if (ck) ck.onFlip = flipped;
     if (ck) ck.onCrisp = fl => { if (net && net.isHost() && others.size) net.send({ t: 'fan', ...(fan && fan.snap()), hob: ck.on, cr: [v3(fl.p)] }); };
-    function lost() { const had = others.size; for (const id of [...others.keys()]) drop(id); if (had) toast('Lost the game server', 1500); }
+    function lost() { if (R.onGame) R.onGame(null); const had = others.size; for (const id of [...others.keys()]) drop(id); if (had) toast('Lost the game server', 1500); }
     function full() { toast(`The ${PLACE.name} is full!`, 1800); }
     function message(m) {
       if (m.t === 's') return state(m);
+      if (m.t === 'game') { if (R.onGame) R.onGame(m); return; }
       if (m.t === 'bot') { const b = bots.find(x => x.key === m.ref); if (b) { b.id = b.d.netId = Number.isInteger(m.id) ? m.id : null; if (!b.id) toast(`No room for a robot in this ${PLACE.name}`, 1500); } return; }
       if (m.t === 'flies') { if (!net.isHost() && m.from === net.host) flies.follow(m.f); return; }
       if (m.t === 'eat') { if (net.isHost() && Number.isInteger(m.i) && ok3(m.p)) flies.claim(m.i, m.p, m.from); return; }
@@ -176,7 +178,7 @@
       // what this spider is standing on, from last frame: another spider carries it along
       const under = sp.state === 'stick' ? sdf.bodyAt(sp.p, T.RIDE * RIDE_REACH) : null, was = on;
       on = under ? under.owner : null;
-      if (on !== null && on !== was && now() - onSince > 2) { const o = others.get(on) || locals(on); if (o) toast(`Piggyback on ${o.name}!`, 1200); }
+      if (on !== null && on !== was && now() - onSince > 2) { const o = others.get(on) || locals(on); if (o) toast(R.secret(on) ? 'Piggyback on\u2026 somebody!' : `Piggyback on ${o.name}!`, 1200); }
       if (on !== null) onSince = now();
       meF = sp.drawFrame(); stamp++;
       for (const o of others.values()) { o.eat = Math.max(0, o.eat - dt); show(o, dt); }
@@ -238,7 +240,7 @@
     function label(cam, W, H) {
       for (const o of others.values()) {
         const at = add(o.c.p, mul(o.c.up, 0.75 * T.L)), q = o.seen && cam.project(at, W, H);
-        if (!q || q[0] < -60 || q[0] > W + 60 || q[1] < -30 || q[1] > H + 30) { o.tag.hidden = true; continue; }
+        if (R.secret(o.id) || !q || q[0] < -60 || q[0] > W + 60 || q[1] < -30 || q[1] > H + 30) { o.tag.hidden = true; continue; }
         o.tag.hidden = false;
         o.tag.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -100%)`;
         const far = len(sub(at, cam.eye));
@@ -252,15 +254,18 @@
     function removeBot(b) { const i = bots.indexOf(b); if (i < 0) return; bots.splice(i, 1); if (b.id && net) net.send({ t: 'bot-', id: b.id }); }
     // every other spider as something to climb (a robot of this page uses all of them)
     const shapesAll = () => [...others.values()].filter(o => o.seen).flatMap(o => o.c.shapes(o.id, BODY_K));
-    return {
+    // secret(id): don't show who that is; onGame(m): news of a game (both seek.js's). forget(): nobody is seen until they are heard from again
+    const R = {
+      secret: () => false, onGame: null, forget: () => { for (const o of others.values()) { o.buf = []; o.seen = false; o.F = o.Fprev = o.carF = null; } },
       net, tick, hunt, label, addBot, removeBot, shapesAll, setLocals: f => { locals = f; },
       frameOf: id => { const o = others.get(id); return o && o.F ? { Fprev: o.Fprev, F: o.F } : null; },
       others: () => [...others.values()].filter(o => o.seen),
       crew: () => [...others.values()].map(o => o.name),
       slot: () => net && net.open && others.size ? 1 + (net.id - 1) % 4 : 0,
-      riding: () => { const o = on !== null && others.get(on); return o ? o.name : null; },
+      riding: () => { const o = on !== null && others.get(on); return o ? R.secret(on) ? 'somebody' : o.name : null; },
       alone: () => !net || !net.open || !others.size,
       isHost: () => !net || net.isHost(),
     };
+    return R;
   };
 })(globalThis.YS = globalThis.YS || {});

@@ -17,6 +17,9 @@ const sp = match.climber(), me = match.add(YS.ClimbDriver(sp, match, { rnd: matc
 // moves over to it
 const crew = match.crew = YS.ClimbTogether(sp, sdf, flies, n => { if (sp.state === 'stick' && !sp.line && len(sub(sp.p, startAt(0))) < L) sp.place(startAt(n)); }, fan, { cooker: match.cooker, place: KIT });
 
+// hide and seek (seek.js), with whoever else is here
+const hs = YS.HideSeek(match, me, crew, { name: YS.store.server && YS.store.server.player && YS.store.server.player.name, news: (k, x) => seekNews(k, x) });
+
 const canvas = document.getElementById('c'), $ = id => document.getElementById(id);
 const g = YS.Gfx(canvas, { ...KIT.haze, light: KIT.sun });
 document.title = `I am Spider: the ${KIT.name}`;
@@ -71,6 +74,7 @@ const roomTick = () => {
 };
 // playing together, a reset only takes back this spider's strands and leaves the shared flies be
 const reset = () => {
+  if (hs.pinned) { YS.ui.toast('No jumping away while you\u2019re hiding!', 1400); return; }
   if (drivenBot) { const b = drivenBot; match.reset(b.d, match.drivers.indexOf(b.d) + 2, false); view.t = b.d.sp.p.slice(); return; } // driving: the robot goes back to the start
   if (rec) rec.event('R'); match.reset(me, crew.slot(), crew.alone()); view.t = sp.p.slice();
 };
@@ -83,14 +87,14 @@ if (starts.length) {
     const b = document.createElement('button'), i = document.createElement('small'); b.type = 'button'; b.dataset.start = s.id; b.textContent = s.name; i.textContent = s.about; b.append(i);
     b.onclick = () => {
       YS.store.set(START, s.id); open(false); if (canvas.focus) canvas.focus();
-      if (s.id === match.home.id) return;
+      if (s.id === match.home.id || hs.pinned) return;
       if (rec && rec.on) rec.stop('start'); // (a replay begins where the recording did)
       if (drivenBot) handBack();
       match.setStart(s.id); reset(); show(); roomIn = YS.roomOf(KIT.air, sp.p); YS.ui.toast(s.name, 1100);
     };
     startBox.append(b);
   }
-  startBtn.hidden = false; startBtn.onclick = () => open(startBox.hidden);
+  startBtn.hidden = false; startBtn.onclick = () => { if (hs.pinned) YS.ui.toast('No jumping away while you\u2019re hiding!', 1400); else open(startBox.hidden); };
   for (const t of ['keydown', 'keyup']) startBox.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') { open(false); startBtn.focus({ preventScroll: true }); } });
   show(); setTimeout(() => { if (!picked) open(true); });
 }
@@ -125,6 +129,7 @@ const flip = me.flip;
 const robots = [], botLevel = qs.get('botlevel') === 'easy' ? 'easy' : 'normal';
 crew.setLocals(match.framesOf);
 function robot() {
+  if (hs.on) { YS.ui.toast('Robots sit out hide and seek', 1300); return; }
   if (robots.length >= 2) { YS.ui.toast('Two robots is the most. Home sends one home.', 1600); return; }
   if (rec) rec.event('B', botLevel);
   if (robotBrain && rec && rec.on) rec.stop('brain');
@@ -233,7 +238,8 @@ function lookThrough(dt) {
   eyeT = 0.1;
   const b = robots.find(x => x.d === eyesOf);
   YS.ui.text('eyewho', `\u{1F441} ${b ? b.name + '\u2019s' : 'Your spider\u2019s'} eyes${b && b.d.pilot && b.d.pilot.mode === 'learned' ? ' (what its brain sees)' : ''}`);
-  eyeView.draw(eyeSaw = YS.SpiderSenses(match, eyesOf, {}));
+  eyeSaw = YS.SpiderSenses(match, eyesOf, {}); if (hs.seeking && eyesOf === me) hs.show(eyeSaw);
+  eyeView.draw(eyeSaw);
 }
 // the ring in the main view: where those eyes are looking. (The camera sits behind and above, tipped down to show the
 // ground ahead, so what they are centred on is up the screen, not in its middle.) As far off as the thing they look
@@ -241,8 +247,9 @@ function lookThrough(dt) {
 function gazeRing(dt) {
   const el = $('gaze'), W = canvas.clientWidth, H = canvas.clientHeight;
   let q = null;
-  if (eyesOf) {
-    const { eye, G } = YS.SpiderSenses.gaze(eyesOf), R = YS.SENSES.FRONT_RANGE;
+  const who = eyesOf || (hs.seeking ? me : null); // (the finder in hide and seek always has it)
+  if (who) {
+    const { eye, G } = YS.SpiderSenses.gaze(who), R = YS.SENSES.FRONT_RANGE;
     let far = sdf.march(eye, add(eye, mul(G.z, R)), 0, true), off = 4 * Math.PI / 180;
     if (eyeSaw) for (const f of eyeSaw.front) { const o = Math.hypot(f.yaw, f.pitch); if (o < off) { off = o; far = Math.min(far, f.dist); } }
     gazeFar = gazeFar ? 1 / (1 / gazeFar + (1 / Math.max(far, 1) - 1 / gazeFar) * damp(14, dt)) : Math.max(far, 1); // (eased, so it doesn't jump at every edge)
@@ -250,7 +257,59 @@ function gazeRing(dt) {
     if (sdf.march(cam.eye, at, 0, true) > d - 3) q = cam.project(at, W, H);
   }
   el.hidden = !q;
-  if (q) el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
+  if (q) { el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; el.style.setProperty('--k', hs.look.toFixed(2)); }
+}
+
+// ---- hide and seek (seek.js): the button and its box (who finds?), the finder's shut eyes, and the line at the top ----
+const seekBox = $('seekbox'), clock = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
+let nextFinder = null;
+function seekOpen(open) {
+  seekBox.hidden = !open; $('seek').setAttribute('aria-expanded', String(open));
+  if (!open) { if (canvas.focus) canvas.focus(); return; }
+  if (document.exitPointerLock) document.exitPointerLock();
+  const list = seekBox.querySelector('div'), all = hs.players(); list.textContent = '';
+  const add = (text, go, first) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (first) b.className = 'primary'; b.onclick = () => { seekOpen(false); if (go) go(); }; list.append(b); return b; };
+  $('seekhow').textContent = hs.on ? 'A game is going.' : all.length < 2 ? 'You need somebody to hide from! Open the game on another phone, tablet or computer, then come back here.' : 'Everyone else gets a minute to hide. Who does the finding?';
+  if (hs.on) add('Stop the game', hs.stop);
+  else if (all.length > 1) {
+    const next = all.some(p => p.id === nextFinder) ? nextFinder : null;
+    all.forEach((p, i) => add((i ? p.name : `Me${hsName(p)}`) + (p.id === next ? ' (found first last time)' : ''), () => hs.start(p.id), p.id === next));
+    add('Surprise us!', () => hs.start(all[Math.floor(Math.random() * all.length)].id), next === null);
+  }
+  add('Close', null).focus({ preventScroll: true });
+}
+const hsName = p => p.name === 'You' ? '' : ` (${p.name})`;
+$('seek').onclick = () => seekOpen(seekBox.hidden);
+for (const t of ['keydown', 'keyup']) seekBox.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') seekOpen(false); });
+addEventListener('keydown', e => { if (hs.blind) { e.stopImmediatePropagation(); if (e.code === 'Space') e.preventDefault(); } }, true); // (the finder's eyes are shut: it stays put)
+function seekNews(k, x) {
+  if (k === 'few') { YS.ui.toast('Nobody else is here to play', 1500); return; }
+  if (k === 'hide' || k === 'seek') {
+    seekOpen(false);
+    while (robots.length) home();
+    if (k === 'hide') { if (hs.blind) { if (document.exitPointerLock) document.exitPointerLock(); me.release(); me.pilot = idle; } else if (x === 'hider') YS.ui.toast('Quick, hide!', 1600); }
+    else {
+      me.pilot = pilot;
+      YS.ui.toast(x === 'finder' ? 'Ready or not, here you come!' : 'Shh! Here they come\u2026', 1800);
+      if (x === 'finder' && eyesOf !== me) { eyesOf = me; eyeT = 0; eyeSaw = null; gazeFar = 0; $('eyepanel').hidden = false; $('eyes').setAttribute('aria-pressed', 'true'); }
+    }
+  } else if (k === 'found') { sfx.yelp(); rumble(0.5, 0.5, 200); YS.ui.toast(x === crew.net.id ? 'You\u2019ve been spotted!' : `Found ${hs.nameOf(x)}!`, 1800); }
+  else if (k === 'hint') YS.ui.toast('Here\u2019s a hint!', 1600);
+  else if (k === 'over') {
+    me.pilot = pilot; nextFinder = x.next || null;
+    const kept = x.was.hiders.filter(i => !x.was.found.includes(i)).map(hs.nameOf);
+    YS.ui.toast(x.why === 'found' ? (x.role === 'finder' ? 'You found everybody!' : 'Everybody is found!') : x.why === 'time' ? (x.role === 'hider' ? 'You were never found! You win!' : `Time\u2019s up! Never found: ${kept.join(', ')}`) : 'Hide and seek is over', 3000);
+  }
+}
+function seekTick(dt) {
+  if (hs.seeking && sp.state === 'stick') sp.face(me.fwd(), 8, dt); // (standing still, a spider doesn't turn with the view: the finder's has to look where its player does)
+  hs.tick(dt);
+  const blind = $('blind'), left = clock(hs.left()), n = hs.hidden.length, role = hs.role, hiding = hs.on && hs.game.phase === 'hide';
+  if (blind.hidden === hs.blind) blind.hidden = !hs.blind;
+  if (hs.blind) YS.ui.text('blindn', String(Math.ceil(hs.left())));
+  YS.ui.text('seekline', !hs.on || hs.blind ? '' : hiding ? (role === 'hider' ? `Hide! ${left}` : `They\u2019re hiding: ${left}`)
+    : role === 'finder' ? `${n} still hiding \u00b7 ${left}${hs.hint ? ` \u00b7 try the ${hs.hint}` : ''}` : role === 'hider' ? `Stay hidden! ${left}` : `${role === 'found' ? 'Found! ' : ''}${n} still hiding \u00b7 ${left}`);
+  $('gaze').classList.toggle('finder', hs.seeking);
 }
 
 // ---- the brain view (N, the Brain button; shown while a robot with a learned brain is along): its brain as it
@@ -408,7 +467,7 @@ function pointer() {
   let best = null, bd = Infinity;
   for (const fl of live) { const d = len(sub(fl.p, sp.p)); if (d < bd) { bd = d; best = fl; } }
   const seen = best && live.some(fl => { const q = cam.project(fl.p, W, H); return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && sdf.march(cam.eye, fl.p, 0, true) > len(sub(fl.p, cam.eye)) - 0.3 * L; });
-  if (!best || seen) { el.hidden = true; return; }
+  if (!best || seen || hs.on) { el.hidden = true; return; } // (not in hide and seek: it isn't pointing at a hider)
   const b = cam.basis, d = sub(best.p, cam.eye), x = dot(d, b.x), y = dot(d, b.y), ang = Math.atan2(-y, x);
   const k = Math.min((W / 2 - 40) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - 60) / Math.abs(Math.sin(ang) || 1e-6));
   el.hidden = false;
@@ -574,9 +633,9 @@ YS.loop(dt => {
   sfx.buzz(flies, cam); if (fan) sfx.whirr(fan, cam);
   if (match.cooker) for (const f of match.cooker.puffs) if (!f.heard) { f.heard = true; sfx.sizzle(clamp(1 - len(sub(f.p, cam.eye)) / 250, 0.15, 1)); } // a fly crisped
   if (KIT.kettle && match.cooker) for (const b of match.cooker.blasts) if (!b.heard) { b.heard = true; sfx.whoosh(clamp(1.1 - len(sub(KIT.kettle.nozzle, cam.eye)) / 300, 0.2, 1)); } // a spider fired out of the kettle
-  lookThrough(dt); gazeRing(dt);
+  seekTick(dt); lookThrough(dt); gazeRing(dt);
   brainTick(dt);
   hud();
 });
-YS.climbGame = { g, S, fan, flip, ghost: () => ghost, pad, ups, sp, sdf, view, cam, keys, reset, flies, crew, caught: () => me.caught, match, me, pilot, rec, robots, robot, home, wheel, treat, eyes, brain: brainOpen, get brainOf() { return brainOf; }, brainView, get tops() { return tops; },  get eyesOf() { return eyesOf; }, get driven() { return driven; } };
+YS.climbGame = { hs, g, S, fan, flip, ghost: () => ghost, pad, ups, sp, sdf, view, cam, keys, reset, flies, crew, caught: () => me.caught, match, me, pilot, rec, robots, robot, home, wheel, treat, eyes, brain: brainOpen, get brainOf() { return brainOf; }, brainView, get tops() { return tops; },  get eyesOf() { return eyesOf; }, get driven() { return driven; } };
 }

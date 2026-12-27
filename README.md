@@ -22,6 +22,11 @@ Then open http://localhost:8010. Everyone who opens the game from the same serve
 **iPhones and iPads** (iOS 27 on) run plain `http://` pages many times slower. Start the server with `--https 8443` too (this needs
 `openssl`) and open `https://<this computer's address>:8443` on them. They warn about the certificate, which the server made itself.
 
+## Hide and seek
+
+With two or more people in the house, press **Hide & seek** and pick who finds. Everybody else gets a minute to hide. Then the
+finder has five minutes to spot them all by looking right at them, from no more than a metre away.
+
 ## Controls
 
 | | Keyboard and mouse | Touch | Controller |

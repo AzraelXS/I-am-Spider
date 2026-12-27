@@ -131,6 +131,12 @@ passes messages on and keeps the room's web strands for whoever comes in later, 
   sends `on: 'fan'` and where it is in the fan's own frame, like a rider on another spider. A strand glued to the fan
   carries its ends in that frame too (`fa`, `fb`), so it turns with every page's fan; only its maker removes it when the
   blades cut it.
+- **Hide and seek** (`seek.js`; the button in the dock): two or more people, robots sit out. The server is the referee
+  (`Live._seek` and on: `{t: 'seek', by}` starts, `{t: 'seek', stop}` ends, `{t: 'game', phase, seeker, hiders, found, left}` is its news):
+  a minute to hide (`SEEK_HIDE`), five to find (`SEEK_FIND`). While the finder counts it isn't sent anyone's `s`, so its page has
+  nothing to peek at. Finding is looking: the finder's front eyes (`SpiderSenses.sees`, 15 degrees round where its body looks, nothing solid
+  in between) on a hider within `YS.SEEK.RANGE` for `HOLD` seconds; it says `{t: 'found', id}` and the server checks both spiders' last
+  places. Names stay hidden till then (`crew.secret`). A new way to show where a spider is must ask `crew.secret` too.
 - **The pull chains**: a spider on one sends `on: 'cord0'` or `'cord1'` in the same way, and whoever holds one (or hangs from
   it) sends how it swings (`cd: [which, where its pull is, how fast]`), which the others ease toward (`cords.follow`).
 - **The cooker**: its switch is everyone's too, riding on the fan's messages (`hob: true/false`, so the server needs no

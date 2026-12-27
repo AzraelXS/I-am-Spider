@@ -247,6 +247,14 @@
   };
   YS.SpiderSenses.things = things;
   YS.SpiderSenses.gaze = gaze;
+  // does it see a thing at q with its big front eyes (seek.js)? {yaw, pitch, dist} or null. As above (front eyes), but
+  // through clear acrylic too: a robot's senses stop there, and its brain was trained that way
+  YS.SpiderSenses.sees = (match, d, q) => {
+    const { eye, G } = gaze(d), r = sub(q, eye), x = dot(r, G.x), y = dot(r, G.y), z = dot(r, G.z), dist = len(r);
+    const yaw = Math.atan2(-x, z), pitch = Math.atan2(y, Math.hypot(x, z));
+    if (dist > S.FRONT_RANGE || Math.hypot(yaw, pitch) > S.FRONT_CONE || match.sdf.march(eye, q, 0, true) < dist - 0.4 * L) return null;
+    return { yaw, pitch, dist };
+  };
   // s.vec (or a recording's senses: -1..1) back into the plain parts the eye view draws: what a brain was given at
   // some moment, as a picture (the brain view shows a neuron's best moments with it)
   YS.SpiderSenses.decode = v => {

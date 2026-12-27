@@ -65,6 +65,7 @@
         "scene.js",
         "eyes.js",
         "brainview.js",
+        "seek.js",
         "game.js",
         "speedtest.js"
       ]
