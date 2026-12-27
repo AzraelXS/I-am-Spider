@@ -3426,10 +3426,11 @@ float wi=(1.-abs(float(i))/5.)*exp(-abs(di-dc)/(dc*.015+.02));s+=texture2D(uA,u)
 
     // ---- drawing (scene.js): each in its own frame ----
     const link = () => chainFacets(), prop = () => propeller();
+    // no shadows: they hang so near the lamp that the yellow pull's was a bulb a foot wide on the wall by the living room door
     K.shapes = () => K.list.flatMap(c => {
       const F = c.F1, at = outF(F, [0, -DOWN, 0]), a = fan.angle * 2, cs = Math.cos(a), sn = Math.sin(a);
-      return [{ facets: link, frame: F, o: { spec: 0.9 } }, { facets: c.facets, frame: { ...F, o: at }, o: { spec: 0.8, e: c.kind === 'light' && fan.light ? 0.35 : 0.06 } },
-        ...(c.kind === 'fan' ? [{ facets: prop, frame: { o: outF(F, [0, -DOWN - 1.45, 0]), x: add(mul(F.x, cs), mul(F.z, -sn)), y: F.y, z: add(mul(F.x, sn), mul(F.z, cs)) }, o: { spec: 0.6, e: 0.06 } }] : [])];
+      return [{ facets: link, frame: F, o: { noCast: true, spec: 0.9 } }, { facets: c.facets, frame: { ...F, o: at }, o: { noCast: true, spec: 0.8, e: c.kind === 'light' && fan.light ? 0.35 : 0.06 } },
+        ...(c.kind === 'fan' ? [{ facets: prop, frame: { o: outF(F, [0, -DOWN - 1.45, 0]), x: add(mul(F.x, cs), mul(F.z, -sn)), y: F.y, z: add(mul(F.x, sn), mul(F.z, cs)) }, o: { noCast: true, spec: 0.6, e: 0.06 } }] : [])];
     });
     return K;
   };
