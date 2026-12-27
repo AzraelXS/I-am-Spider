@@ -143,8 +143,9 @@ async function gatherMine() {
 // most one every 10 s, so the moments they credit stay a small share. With `self` (the brain about to learn), the rest
 // of the time is what that brain would do there, not what the robot did: a take doesn't say which brain was hunting,
 // and copying another (an older, weaker one) is what wrecked a top brain (level 7.99 to 2.93 on 2 min of lessons:
-// docs/ai-player-plan.md). -> {chunks, her, treats, treated, secs, takes}
-const WHO = YS.ClimbLessons.WHO, TREAT = YS.ClimbLessons.TREAT, TREAT_BACK = 20;
+// docs/ai-player-plan.md). Tenths the instinct to come along to another room walked (LED) are no examples at all, treat or
+// not: the brain didn't choose them. -> {chunks, her, treats, treated, secs, takes}
+const WHO = YS.ClimbLessons.WHO, TREAT = YS.ClimbLessons.TREAT, LED = YS.ClimbLessons.LED, TREAT_BACK = 20;
 async function gatherLessons(only, self) { // only(take id): which lesson takes to use (all, without it)
   const chunks = [], takes = []; let her = 0, treats = 0, treated = 0, secs = 0;
   for (const parts of (await readTakes()).filter(ps => ps.length && ps[0].bot && !ps[0].pick && (!only || only(ps[0].take)))) { // (not picks)
@@ -154,13 +155,13 @@ async function gatherLessons(only, self) { // only(take id): which lesson takes 
     const good = new Uint8Array(acts.length);
     for (let k = 0; k < acts.length; k++) if (acts[k][TREAT]) { treats++; for (let j = Math.max(0, k - TREAT_BACK); j <= k; j++) good[j] = 1; }
     const reps = []; let m = 0;
-    for (let i = 0; i < n; i++) { const a = acts[i + 1], r = a[WHO] === 2 ? 3 : good[i + 1] ? 2 : 1; reps.push(r); m += r; if (a[WHO] === 2) her++; else if (good[i + 1]) treated++; }
+    for (let i = 0; i < n; i++) { const a = acts[i + 1], r = a[WHO] === LED ? 0 : a[WHO] === 2 ? 3 : good[i + 1] ? 2 : 1; reps.push(r); m += r; if (a[WHO] === 2) her++; else if (r === 2) treated++; }
     const obs = new Float32Array(m * N_IN), tgt = new Float32Array(m * N_OUT), mind = YS.Hunter.mind();
     let o = 0;
     for (let i = 0; i < n; i++) {
       const x = mind.see(senses[i]), t = self && reps[i] === 1 ? itself(self, x) : YS.Hunter.target(acts[i + 1]);
       for (let r = 0; r < reps[i]; r++, o++) { obs.set(x, o * N_IN); tgt.set(t, o * N_OUT); }
-      mind.did(acts[i + 1]);
+      mind.did(self && !reps[i] ? YS.Hunter.decide(self, x) : acts[i + 1]); // (led, it remembers what it would have done itself, as in the game)
     }
     if (m) chunks.push(...split({ obs, tgt, n: m }, 8));
   }
@@ -180,7 +181,7 @@ async function learnLessons(opt = {}) {
   try {
     say('lessonsout', 'Reading the lessons…');
     const L = await gatherLessons(opt.only, YS.Brain.load(brain)), set = joinSets([L.chunks]);
-    if (!L.her && !L.treats) throw new Error(L.secs ? `${Math.round(L.secs / 60)} min of lessons, but no driving or treats in them yet.` : 'No lessons yet: in the Fly hunt (recordings on), bring the brain’s robot, drive it or give it treats.');
+    if (!L.her && !L.treated) throw new Error(L.secs ? `${Math.round(L.secs / 60)} min of lessons, but no driving in them yet, and no treats for its own hunting.` : 'No lessons yet: in the Fly hunt (recordings on), bring the brain’s robot, drive it or give it treats.');
     const head = `${(L.secs / 60).toFixed(1)} min of lessons: ${(L.her / 10).toFixed(0)} s at the wheel, ${L.treats} treats (${(L.treated / 10).toFixed(0)} s of good moments before them).`;
     say('lessonsout', head + ' Measuring how it hunts first…');
     const before = await measure(), was = brain, wasName = brainName;

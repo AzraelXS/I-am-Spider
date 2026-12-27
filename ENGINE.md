@@ -330,7 +330,8 @@ exactly the game a person does:
   the wheel ends it (`end: 'brain'` / `'wheel'`). While a take is on, the Fly hunt shows a red dot under the status
   ("Recording for the robot gym"), and says why when it stops (`rec.why`). **Lessons** (`YS.ClimbLessons(match, robotDriver, {send})`, the
   same opt-in): a brain's robot keeps a take of its own (`bot: 1`, samples only): its senses and actions ten times
-  a second, with two more numbers on each action, who steered (`[WHO]`: 1 its brain, 2 the player at the wheel)
+  a second, with two more numbers on each action, who steered (`[WHO]`: 1 its brain, 2 the player at the wheel,
+  3 the instinct to come along to another room, `pilot.led`: the gym learns nothing from those)
   and whether a treat landed (`[TREAT]`). **Picks** (the brains page, same opt-in): a take of two clips' samples
   (`bot: 1`, `end: 'pick'`, `pick: [which, the first clip's n]`; which: 1 the first, 2 the second, 0 the same).
 - **The robot gym** (`play/trainer.html`, from `games/trainer/`; in the Play menu). On top, **Train a robot**:

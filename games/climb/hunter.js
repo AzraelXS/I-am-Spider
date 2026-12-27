@@ -194,6 +194,7 @@
     const K = YS.ClimbPounce(d); // the pounce instinct: the brain says leap, this aims and powers it
     const roam = YS.ClimbRoam && YS.ClimbRoam(d, match, K); // the instinct to come along to another room (roam.js; null where there is only one)
     Object.defineProperty(P, 'roaming', { get: () => !!roam && roam.going });
+    P.led = false; // that instinct has the legs, not the brain (its leaps and drops too, till they land): lessons leave these out (recorder.js)
     // the energy meter it practised with (env.js: drains over DRAIN, a fly brings back MEAL, a golden one GOLD_MEAL), so
     // its hunger sense reads as it did there (without one, the senses use the time since it ate, out of 60 s: a brain
     // that pounced in practice didn't in the Fly hunt). Here it only feels hungry: it never runs out
@@ -216,6 +217,7 @@
       if (K.lowering) { A.x = 0; A.y = -1; A.sneak = false; look = [0, 0]; return; }
       // its person is in another room: the instinct walks it there (the brain thinks on, and has it back at a fly in reach, and there)
       const come = roam && roam.step(YS.ClimbPounce.prey(s), s.body.heat, 1 / HZ);
+      P.led = !!come;
       if (come) { A.x = come.x; A.y = come.y; A.sneak = false; look = [0, 0]; if (d.charge >= 0) pouncing = true; return; }
       A.x = a.move[0]; A.y = a.move[1]; A.sneak = a.sneak; look = a.look; d.lookAt(-a.look[1] / LOOK); // (where its eyes look: driver.js lookAt)
       // the turn-to-look reflex (bots.js k.orient): a movement in a side eye that stopped (a fly landing), and it faces
@@ -243,7 +245,7 @@
       if (pal && t - hiT > 20) { hiT = t; d.ups.play(HELLO[hiN++ % HELLO.length]); }
     };
     // back at the controls after someone else had them (game.js: the wheel): its short memory starts afresh
-    P.resume = () => { me.reset(); look = [0, 0]; A.x = A.y = 0; A.sneak = false; next = t; pouncing = false; K.line(null, 0); if (roam) roam.reset(); };
+    P.resume = () => { me.reset(); look = [0, 0]; A.x = A.y = 0; A.sneak = false; next = t; pouncing = false; K.line(null, 0); P.led = false; if (roam) roam.reset(); };
     return P;
   };
 })(globalThis.YS = globalThis.YS || {});

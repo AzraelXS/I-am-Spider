@@ -25,8 +25,7 @@ Still to do, when there is a second place to do it for:
 - Lights: the renderer has two lamps, the kitchen's and the living room's lantern (always on). A third room's needs a way to
   pick which two are drawn. The lantern has no switch, and the robots' light sense doesn't know it.
 - Robots in the house follow their person through the doorway by an instinct (`games/climb/roam.js`), from all 27 spots
-  tried, scripted and Noodle alike, in 20 to 100 s. They don't change rooms by themselves, and only know one doorway's way. Lessons recorded while one
-  follows save the instinct's walking as its brain's choice: leave those tenths out (`recorder.js`, `pilot.roaming`).
+  tried, scripted and Noodle alike, in 20 to 100 s. They don't change rooms by themselves, and only know one doorway's way.
 
 ## Then: the places
 

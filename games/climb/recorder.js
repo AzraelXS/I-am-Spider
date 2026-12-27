@@ -12,8 +12,8 @@
 //   rec.stop(reason)
 //   const r = YS.ClimbReplay(parts)   r.run() -> {frames, samples, me}   r.match, r.me
 // Lessons (phase 5, also opt-in, the same switch): a robot friend with a learned brain, ten times a second, from its
-// side only: what it sensed, what it did, and who was steering (its brain, or the player who took the wheel: a
-// correction to copy), and when it was given a treat (the moments before were good). Samples only, no frames: a brain's
+// side only: what it sensed, what it did, and who was steering (its brain, the player who took the wheel: a
+// correction to copy, or the instinct to come along to another room: left out of the learning), and when it was given a treat (the moments before were good). Samples only, no frames: a brain's
 // hunt isn't replayed. A take of its own, marked bot: 1.
 //   const les = YS.ClimbLessons(match, robotDriver, { send })   loop: les.tick(dt, steering)   les.treat()   les.stop()
 (function (YS) {
@@ -99,12 +99,13 @@
   };
   YS.ClimbRecorder.ACT = ACT;
 
-  // lessons: the robot's own tenths, with two more numbers on each action: who steered (1 its brain, 2 the player)
+  // lessons: the robot's own tenths, with two more numbers on each action: who steered (1 its brain, 2 the player,
+  // 3 the instinct to come along to another room, roam.js: nothing the brain did, so nothing to learn from)
   // and whether a treat landed in it (1)
-  const WHO = ACT.length, TREAT = ACT.length + 1;
+  const WHO = ACT.length, TREAT = ACT.length + 1, LED = 3;
   YS.ClimbLessons = function (match, d, opt) {
     const R = { on: true, take: Array.from({ length: 16 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join(''), part: 0, secs: 0, steered: 0, treats: 0 };
-    const acc = { x: 0, y: 0, n: 0, yaw: 0, pitch: 0, sneak: 0, leap: 0, glue: 0, snip: 0, light: 0, fan: 0, her: 0, treat: 0 };
+    const acc = { x: 0, y: 0, n: 0, yaw: 0, pitch: 0, sneak: 0, leap: 0, glue: 0, snip: 0, light: 0, fan: 0, her: 0, led: 0, treat: 0 };
     let senses = [], acts = [], secs = 0, t = 0, nextS = 0;
     // its controls, whoever works them: note each in this tenth's action
     const wrap = (k, f) => { const g = d[k]; d[k] = function (...a) { if (R.on) f(a); return g.apply(this, a); }; };
@@ -116,7 +117,7 @@
     // after each frame. her: the player had the wheel this frame
     R.tick = (dt, her) => {
       if (!R.on) return;
-      if (her) acc.her = 1;
+      if (her) acc.her = 1; else if (d.pilot && d.pilot.led) acc.led = 1;
       if (d.sneaking) acc.sneak = 1; if (d.charge >= 0) acc.leap = 1;
       t += dt; secs += dt; R.secs += dt;
       if (t < nextS) return;
@@ -125,7 +126,7 @@
       for (let i = 0; i < v.length; i++) q[i] = Math.round(Math.max(-1, Math.min(1, v[i])) * 127);
       senses.push(q);
       const n = acc.n || 1, a = [r3(acc.x / n), r3(acc.y / n), r3(acc.yaw), r3(lookNow(d)), acc.sneak, acc.leap, acc.glue, acc.snip, acc.light, acc.fan, 0, 0];
-      a[WHO] = acc.her ? 2 : 1; a[TREAT] = acc.treat;
+      a[WHO] = acc.her ? 2 : acc.led ? LED : 1; a[TREAT] = acc.treat;
       if (acc.her) R.steered += SAMPLE;
       acts.push(a);
       for (const k in acc) acc[k] = 0;
@@ -143,7 +144,7 @@
     R.stop = reason => { if (!R.on) return; flush(true, reason || 'stop'); R.on = false; R.why = reason; };
     return R;
   };
-  YS.ClimbLessons.WHO = WHO; YS.ClimbLessons.TREAT = TREAT;
+  YS.ClimbLessons.WHO = WHO; YS.ClimbLessons.TREAT = TREAT; YS.ClimbLessons.LED = LED;
 
   // a page's recorder that sends to the home server; null when this page shouldn't record
   YS.ClimbRecorder.wanted = () => {
